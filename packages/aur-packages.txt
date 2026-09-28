@@ -1,0 +1,15 @@
+# AUR packages
+# Install with: yay -S --needed - < aur-packages.txt
+# Or:           paru -S --needed - < aur-packages.txt
+
+# === Cursor Theme ===
+bibata-cursor-theme-bin      # Bibata Modern Ice cursor
+
+# === Dock ===
+# latte-dock-ng              # Already installed — Latte Dock for Plasma 6
+
+# === SDDM Theme Dependencies ===
+# (Aether SDDM theme is self-contained QML, no extra deps)
+
+# === Optional: Additional KWin Scripts ===
+# kwin-scripts-forceblur     # Force blur on apps that don't natively support it

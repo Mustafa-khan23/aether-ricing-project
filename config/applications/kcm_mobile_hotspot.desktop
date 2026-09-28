@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+NoDisplay=false
+Exec=systemsettings kcm_mobile_hotspot
+Icon=network-wireless-hotspot
+Name=Wi-Fi Hotspot
+Name[ar]=نقطة اتصال
+Name[de]=WLAN-Hotspot
+Name[es]=Punto de acceso Wi-Fi
+Name[fr]=Point d'accès Wi-Fi
+Comment=Configure and activate personal Wi-Fi hotspot
+Categories=Qt;KDE;Settings;Network;
+X-KDE-System-Settings-Parent-Category=network
+X-KDE-Weight=50

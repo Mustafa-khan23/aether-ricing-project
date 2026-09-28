@@ -1,0 +1,38 @@
+# Required packages from official repositories
+# Install with: sudo pacman -S --needed - < official-packages.txt
+
+# === Fonts ===
+inter-font                   # UI font (Inter)
+ttf-jetbrains-mono-nerd      # Terminal font
+noto-fonts                   # Fallback UI font
+noto-fonts-emoji             # Emoji support
+
+# === Icons ===
+papirus-icon-theme           # Papirus icon set (includes Dark variants)
+
+# === GTK Theme ===
+breeze-gtk                   # Breeze GTK theme (already installed)
+
+# === Terminal ===
+konsole                      # KDE terminal (already installed)
+fastfetch                    # System info display
+
+# === Shell ===
+zsh                          # Shell (already installed)
+
+# === KDE Plasma Components ===
+kdeplasma-addons             # Additional Plasma widgets (already installed)
+
+# === Utilities ===
+kvantum                      # Qt theme engine for advanced styling
+qt5ct                        # Qt5 configuration tool
+qt6ct                        # Qt6 configuration tool
+
+# === KWin Effects ===
+# (blur, translucency, magic lamp — all built into KWin, no extra packages)
+
+# === Screenshot ===
+spectacle                    # KDE screenshot tool (already installed)
+
+# === Wayland Utilities ===
+wl-clipboard                 # Clipboard for Wayland
