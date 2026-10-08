@@ -1,7 +1,0 @@
-[Daemon]
-LockGrace=300
-
-[Greeter][Wallpaper][org.kde.image][General]
-Image=file:///home/mustafa-kde/Downloads/images/backGround.jpg
-PreviewImage=file:///home/mustafa-kde/Downloads/images/backGround.jpg
-SlidePaths=/usr/share/wallpapers/

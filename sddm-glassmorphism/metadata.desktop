@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Pixie Glassmorphism
+Description=A premium dark glassmorphism SDDM login theme with frosted-glass panels, elegant clock, and blue accents. Based on Pixie by xCaptaiN09.
+Author=xCaptaiN09 (Enhanced)
+Copyright=(c) 2026
+License=MIT
+Type=sddm-theme
+Version=4.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Screenshot=screenshot.png

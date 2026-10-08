@@ -1,8 +1,0 @@
-[Libinput][14006][49153][HTIX5288:00 36B6:C001 Touchpad]
-NaturalScroll=true
-PointerAcceleration=0.400
-ScrollFactor=1.5
-
-[Mouse]
-cursorSize=24
-cursorTheme=Bibata-Modern-Ice
