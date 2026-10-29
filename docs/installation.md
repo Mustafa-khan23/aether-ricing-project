@@ -1,78 +1,84 @@
-# Aether — Installation Guide
+# Aether Ricing Project — Comprehensive Installation Guide
+
+This guide walks you through installing the **Aether Ricing Project** (created by Mustafa Khan) on Arch Linux with KDE Plasma 6.
+
+---
 
 ## Prerequisites
 
-- **Arch Linux** (fresh or existing installation)
-- **KDE Plasma 6** (`plasma-meta` or `plasma-desktop`)
-- **SDDM** as display manager
-- An AUR helper (`yay` or `paru`)
-- Internet connection (for package installation)
+Before beginning the installation, ensure your system meets these requirements:
 
-## Quick Install
+1. **Operating System**: Arch Linux (or verified derivative)
+2. **Desktop Environment**: KDE Plasma 6 (`plasma-meta` or `plasma-desktop`)
+3. **Session**: Wayland or X11 graphical session actively running
+4. **Network Access**: An active internet connection for official package downloads
+5. **AUR Helper (Optional)**: `paru` or `yay` if you want the optional `bibata-cursor-theme-bin` package
 
-```bash
-cd ~/My-ArchScripts
-./backup.sh          # Always backup first
-./install.sh         # Interactive installer
-```
+---
 
-## Step-by-Step Install
+## 1. Quick Start (Recommended)
 
-### 1. Clone the repository
+Open your terminal and run:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/My-ArchScripts.git ~/My-ArchScripts
-cd ~/My-ArchScripts
-```
-
-### 2. Make scripts executable
-
-```bash
-chmod +x install.sh uninstall.sh backup.sh restore.sh update.sh
-chmod +x panel/setup.sh dock/setup.sh sddm/install.sh
-chmod +x scripts/theme/set-wallpaper.sh
-chmod +x scripts/utilities/reset-component.sh
-```
-
-### 3. Run the backup
-
-```bash
-./backup.sh
-```
-
-This creates a timestamped backup in `~/aether-backups/`.
-
-### 4. Run the installer
-
-```bash
-./install.sh
+git clone https://github.com/Mustafa-khan23/ArchLinux-Ricing-Scripts.git
+cd ArchLinux-Ricing-Scripts
+bash install.sh
 ```
 
 The installer will:
-- Check your system compatibility
-- Show exactly what will be changed
-- Ask for confirmation before each major step
-- Install required packages
-- Apply all configurations
-- Offer optional SDDM installation (root required)
+- Check for Arch Linux and KDE Plasma 6
+- Display the installation plan and prompt you to confirm
+- Create an automatic backup of your existing desktop settings in `~/aether-backups/`
+- Install official packages (fonts, icon theme, fastfetch)
+- Apply the `AetherDark` color scheme, typography, and KWin blur effects
+- Configure the top panel and native floating bottom dock
 
-### 5. Add wallpapers
+---
 
-Place wallpaper images in:
-- `wallpapers/desktop/` — Main desktop
-- `wallpapers/lockscreen/` — Lock screen
-- `wallpapers/sddm/` — Login screen
+## 2. Installation Profiles
 
-Apply desktop wallpaper:
+Aether supports modular installation profiles using the `-p` or `--profile` flag:
+
+### Standard Profile (Default)
 ```bash
-bash scripts/theme/set-wallpaper.sh wallpapers/desktop/your-image.jpg
+bash install.sh --profile standard
+```
+Installs all user-level components: appearance, top panel, native floating bottom dock, Konsole terminal profile, Fastfetch summary, and non-destructive shell additions.
+
+### Minimal Profile
+```bash
+bash install.sh --profile minimal
+```
+Configures appearance only: `AetherDark` color scheme, Inter/JetBrains fonts, Papirus-Dark icons, and KWin blur effects. **Does not alter your existing panels or dock.**
+
+### Full Profile
+```bash
+bash install.sh --profile full
+```
+Standard installation plus GTK consistency settings and the root-level SDDM login screen theme (prompts for `sudo`).
+
+### Custom Profile
+```bash
+bash install.sh --profile custom
+```
+Interactively prompts for each component individually, allowing complete control over what is installed.
+
+---
+
+## 3. Safe Dry-Run (Preview Mode)
+
+If you wish to inspect exactly what changes will be made before writing anything to disk, run:
+
+```bash
+bash install.sh --dry-run
 ```
 
-### 6. Log out and back in
+---
 
-Some changes (especially fonts and cursor) require a re-login.
+## 4. Manual / Standalone Component Setup
 
-## Manual Installation (Component by Component)
+Every component can be configured independently:
 
 ### Color Scheme Only
 ```bash
@@ -80,53 +86,50 @@ cp kde/colors/AetherDark.colors ~/.local/share/color-schemes/
 plasma-apply-colorscheme AetherDark
 ```
 
-### Panel Only
+### Typography Only
+```bash
+bash fonts/install.sh
+```
+
+### Top Panel Only
 ```bash
 bash panel/setup.sh
 ```
 
-### Dock Only
+### Bottom Dock Only
 ```bash
-bash dock/setup.sh
-latte-dock &
+# For native KDE Plasma 6 floating dock (recommended, 0 dependencies):
+bash dock/setup.sh native
+
+# For Latte Dock (if you have latte-dock installed):
+bash dock/setup.sh latte
 ```
 
-### Terminal Only
+### Terminal Only (Konsole)
 ```bash
 cp terminal/konsole/AetherDark.colorscheme ~/.local/share/konsole/
 cp terminal/konsole/Aether.profile ~/.local/share/konsole/
+kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "Aether.profile"
 ```
 
-### SDDM Only
+### SDDM Login Theme (Requires Root)
 ```bash
 sudo bash sddm/install.sh
 ```
 
-### Fastfetch Only
+### Desktop Wallpaper
 ```bash
-cp shell/fastfetch/config.jsonc ~/.config/fastfetch/
-fastfetch
+bash scripts/theme/set-wallpaper.sh wallpapers/desktop/default.jpg
 ```
 
-## Post-Installation
+---
 
-1. **Fine-tune the dock**: Right-click the dock → "Edit Dock" → adjust icon size, magnification, spacing
-2. **Set wallpaper**: Place images and use the wallpaper script
-3. **Configure P10k colors**: If you want P10k to match Aether more closely, run `p10k configure`
-4. **Review virtual desktops**: Settings → Virtual Desktops (4 are configured by default)
-5. **Test fastfetch**: Open a new terminal and run `fastfetch`
+## 5. Post-Installation Steps
 
-## Updating
-
-After pulling new changes:
-```bash
-./update.sh
-```
-
-## Uninstalling
-
-```bash
-./uninstall.sh
-```
-
-This removes Aether-specific files and offers to restore from backup.
+1. **Log out and log back in** to your session for all fonts, window effects, and themes to refresh cleanly.
+2. **Apply Wallpaper**: Set your preferred wallpaper using the provided helper:
+   ```bash
+   bash scripts/theme/set-wallpaper.sh wallpapers/desktop/default.jpg
+   ```
+3. **Customize Dock**: Right-click the bottom dock to adjust icon size, panel length, or pinned applications.
+4. **Review Backups**: Your pre-installation settings are backed up at `~/aether-backups/latest`.

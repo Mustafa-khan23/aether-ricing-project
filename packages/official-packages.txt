@@ -1,38 +1,23 @@
-# Required packages from official repositories
+# =============================================================================
+# Aether Ricing Project — Official Repository Packages (Arch Linux)
+# =============================================================================
 # Install with: sudo pacman -S --needed - < official-packages.txt
+# =============================================================================
 
-# === Fonts ===
-inter-font                   # UI font (Inter)
-ttf-jetbrains-mono-nerd      # Terminal font
-noto-fonts                   # Fallback UI font
-noto-fonts-emoji             # Emoji support
+# === Typography & Icons (Core Appearance) ===
+inter-font                   # Modern UI typography (Inter)
+ttf-jetbrains-mono-nerd      # Fixed-width terminal typography
+noto-fonts                   # Universal fallback font
+noto-fonts-emoji             # Emoji glyph support
+papirus-icon-theme           # Papirus icon suite (includes Papirus-Dark)
 
-# === Icons ===
-papirus-icon-theme           # Papirus icon set (includes Dark variants)
+# === Theme Engines & Integration ===
+breeze-gtk                   # GTK integration under KDE Plasma
+kvantum                      # SVG-based Qt theme engine
 
-# === GTK Theme ===
-breeze-gtk                   # Breeze GTK theme (already installed)
+# === Terminal & System Info ===
+fastfetch                    # Fast, clean CLI system information display
+wl-clipboard                 # Wayland clipboard command-line integration
 
-# === Terminal ===
-konsole                      # KDE terminal (already installed)
-fastfetch                    # System info display
-
-# === Shell ===
-zsh                          # Shell (already installed)
-
-# === KDE Plasma Components ===
-kdeplasma-addons             # Additional Plasma widgets (already installed)
-
-# === Utilities ===
-kvantum                      # Qt theme engine for advanced styling
-qt5ct                        # Qt5 configuration tool
-qt6ct                        # Qt6 configuration tool
-
-# === KWin Effects ===
-# (blur, translucency, magic lamp — all built into KWin, no extra packages)
-
-# === Screenshot ===
-spectacle                    # KDE screenshot tool (already installed)
-
-# === Wayland Utilities ===
-wl-clipboard                 # Clipboard for Wayland
+# === Optional Plasma Extras ===
+kdeplasma-addons             # Additional Plasma applets (Window title, etc.)

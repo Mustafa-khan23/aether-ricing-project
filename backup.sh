@@ -1,160 +1,125 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — Backup Script
+# Aether Ricing Project — Configuration Backup Script
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# Creates a timestamped backup of all configuration that Aether modifies.
-# Safe to run multiple times. Backups are stored in ~/aether-backups/
+# Creates a timestamped, collision-safe backup of all configuration files
+# that Aether modifies. Backups are stored in ~/aether-backups/
+# Safe to run multiple times without overwriting previous backups.
+#
+# Usage:
+#   bash backup.sh [--dry-run]
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
-BACKUP_DIR="$HOME/aether-backups"
-TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-BACKUP_PATH="$BACKUP_DIR/$TIMESTAMP"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Colors for output
-GREEN='\033[0;32m'
-BLUE='\033[0;34m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
+# Source shared library
+# shellcheck source=scripts/lib/common.sh
+if [[ -f "${SCRIPT_DIR}/scripts/lib/common.sh" ]]; then
+    source "${SCRIPT_DIR}/scripts/lib/common.sh"
+fi
 
-info()  { echo -e "${BLUE}[INFO]${NC} $1"; }
-ok()    { echo -e "${GREEN}[OK]${NC} $1"; }
-warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
-
-echo ""
-echo "╔══════════════════════════════════════════╗"
-echo "║       Aether — Configuration Backup      ║"
-echo "╚══════════════════════════════════════════╝"
-echo ""
-
-info "Backup location: $BACKUP_PATH"
-mkdir -p "$BACKUP_PATH"
-
-# --- KDE Plasma ---
-info "Backing up KDE Plasma configuration..."
-mkdir -p "$BACKUP_PATH/kde"
-for f in \
-    "$HOME/.config/kdeglobals" \
-    "$HOME/.config/kwinrc" \
-    "$HOME/.config/kwinrulesrc" \
-    "$HOME/.config/plasmarc" \
-    "$HOME/.config/plasmashellrc" \
-    "$HOME/.config/plasmanotifyrc" \
-    "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc" \
-    "$HOME/.config/plasma-localerc" \
-    "$HOME/.config/kcminputrc" \
-    "$HOME/.config/kscreenlockerrc" \
-    "$HOME/.config/breezerc" \
-    "$HOME/.config/klipperrc" \
-    "$HOME/.config/krunnerrc" \
-    "$HOME/.config/ksmserverrc" \
-    "$HOME/.config/kglobalshortcutsrc" \
-    "$HOME/.config/khotkeysrc" \
-    "$HOME/.config/kwinoutputconfig.json" \
-; do
-    if [[ -f "$f" ]]; then
-        cp -a "$f" "$BACKUP_PATH/kde/$(basename "$f")"
-    fi
+# Parse flags
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run|-n)
+            DRY_RUN=1
+            ;;
+        --help|-h)
+            echo "Usage: $0 [--dry-run|-n]"
+            exit 0
+            ;;
+    esac
 done
 
-# KDE look-and-feel
-if [[ -d "$HOME/.local/share/plasma/look-and-feel" ]]; then
-    cp -a "$HOME/.local/share/plasma/look-and-feel" "$BACKUP_PATH/kde/look-and-feel" 2>/dev/null || true
-fi
+echo ""
+echo -e "${CYAN}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}${BOLD}║              Aether — Configuration Backup                ║${NC}"
+echo -e "${CYAN}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}"
+echo ""
 
-# KDE color schemes
-if [[ -d "$HOME/.local/share/color-schemes" ]]; then
-    cp -a "$HOME/.local/share/color-schemes" "$BACKUP_PATH/kde/color-schemes" 2>/dev/null || true
-fi
+SESSION_DIR="$(create_backup_session)"
+info "Backup destination: ${SESSION_DIR}"
+
+# 1. KDE Plasma Configuration
+info "Backing up KDE Plasma desktop and window management settings..."
+KDE_FILES=(
+    "$HOME/.config/kdeglobals"
+    "$HOME/.config/kwinrc"
+    "$HOME/.config/kwinrulesrc"
+    "$HOME/.config/plasmarc"
+    "$HOME/.config/plasmashellrc"
+    "$HOME/.config/plasmanotifyrc"
+    "$HOME/.config/plasma-org.kde.plasma.desktop-appletsrc"
+    "$HOME/.config/plasma-localerc"
+    "$HOME/.config/kcminputrc"
+    "$HOME/.config/kscreenlockerrc"
+    "$HOME/.config/breezerc"
+    "$HOME/.config/klipperrc"
+    "$HOME/.config/krunnerrc"
+    "$HOME/.config/ksmserverrc"
+    "$HOME/.config/kglobalshortcutsrc"
+    "$HOME/.config/khotkeysrc"
+    "$HOME/.config/kwinoutputconfig.json"
+)
+
+for file in "${KDE_FILES[@]}"; do
+    backup_file "$file" "$SESSION_DIR" "kde"
+done
+
+backup_dir "$HOME/.local/share/plasma/look-and-feel" "$SESSION_DIR" "kde"
+backup_dir "$HOME/.local/share/color-schemes" "$SESSION_DIR" "kde"
 ok "KDE Plasma backed up"
 
-# --- Latte Dock ---
-info "Backing up Latte Dock configuration..."
-mkdir -p "$BACKUP_PATH/latte"
-if [[ -d "$HOME/.config/latte" ]]; then
-    cp -a "$HOME/.config/latte/." "$BACKUP_PATH/latte/" 2>/dev/null || true
-fi
-if [[ -f "$HOME/.config/lattedockrc" ]]; then
-    cp -a "$HOME/.config/lattedockrc" "$BACKUP_PATH/latte/" 2>/dev/null || true
-fi
-ok "Latte Dock backed up"
+# 2. Dock Configuration (Latte & Autostart)
+info "Backing up Dock configuration..."
+backup_dir "$HOME/.config/latte" "$SESSION_DIR" "dock"
+backup_file "$HOME/.config/lattedockrc" "$SESSION_DIR" "dock"
+backup_file "$HOME/.config/autostart/latte-dock.desktop" "$SESSION_DIR" "dock"
+backup_file "$HOME/.config/autostart/org.kde.latte-dock.desktop" "$SESSION_DIR" "dock"
+ok "Dock configuration backed up"
 
-# --- GTK ---
-info "Backing up GTK configuration..."
-mkdir -p "$BACKUP_PATH/gtk"
-if [[ -d "$HOME/.config/gtk-3.0" ]]; then
-    cp -a "$HOME/.config/gtk-3.0" "$BACKUP_PATH/gtk/gtk-3.0" 2>/dev/null || true
-fi
-if [[ -d "$HOME/.config/gtk-4.0" ]]; then
-    cp -a "$HOME/.config/gtk-4.0" "$BACKUP_PATH/gtk/gtk-4.0" 2>/dev/null || true
-fi
-if [[ -f "$HOME/.gtkrc-2.0" ]]; then
-    cp -a "$HOME/.gtkrc-2.0" "$BACKUP_PATH/gtk/" 2>/dev/null || true
-fi
-ok "GTK backed up"
+# 3. GTK Settings
+info "Backing up GTK appearance settings..."
+backup_file "$HOME/.config/gtk-3.0/settings.ini" "$SESSION_DIR" "gtk/gtk-3.0"
+backup_file "$HOME/.config/gtk-4.0/settings.ini" "$SESSION_DIR" "gtk/gtk-4.0"
+backup_file "$HOME/.gtkrc-2.0" "$SESSION_DIR" "gtk"
+ok "GTK configuration backed up"
 
-# --- Shell ---
-info "Backing up shell configuration..."
-mkdir -p "$BACKUP_PATH/shell"
-if [[ -f "$HOME/.zshrc" ]]; then
-    cp -a "$HOME/.zshrc" "$BACKUP_PATH/shell/zshrc"
-fi
-if [[ -f "$HOME/.p10k.zsh" ]]; then
-    cp -a "$HOME/.p10k.zsh" "$BACKUP_PATH/shell/p10k.zsh"
-fi
-ok "Shell backed up"
+# 4. Shell Configuration
+info "Backing up shell initialization files..."
+backup_file "$HOME/.zshrc" "$SESSION_DIR" "shell"
+backup_file "$HOME/.p10k.zsh" "$SESSION_DIR" "shell"
+ok "Shell configuration backed up"
 
-# --- Terminal ---
-info "Backing up terminal configuration..."
-mkdir -p "$BACKUP_PATH/terminal"
-if [[ -f "$HOME/.config/konsolerc" ]]; then
-    cp -a "$HOME/.config/konsolerc" "$BACKUP_PATH/terminal/"
-fi
-if [[ -d "$HOME/.local/share/konsole" ]]; then
-    cp -a "$HOME/.local/share/konsole" "$BACKUP_PATH/terminal/konsole-profiles" 2>/dev/null || true
-fi
-ok "Terminal backed up"
+# 5. Terminal (Konsole)
+info "Backing up terminal settings..."
+backup_file "$HOME/.config/konsolerc" "$SESSION_DIR" "terminal"
+backup_dir "$HOME/.local/share/konsole" "$SESSION_DIR" "terminal"
+ok "Terminal configuration backed up"
 
-# --- Fastfetch ---
+# 6. Fastfetch
 info "Backing up fastfetch configuration..."
-mkdir -p "$BACKUP_PATH/fastfetch"
-if [[ -d "$HOME/.config/fastfetch" ]]; then
-    cp -a "$HOME/.config/fastfetch/." "$BACKUP_PATH/fastfetch/" 2>/dev/null || true
-fi
-ok "Fastfetch backed up"
+backup_file "$HOME/.config/fastfetch/config.jsonc" "$SESSION_DIR" "fastfetch"
+ok "Fastfetch configuration backed up"
 
-# --- SDDM (if readable) ---
-info "Backing up SDDM configuration (if accessible)..."
-mkdir -p "$BACKUP_PATH/sddm"
-if [[ -r "/etc/sddm.conf" ]]; then
-    cp -a "/etc/sddm.conf" "$BACKUP_PATH/sddm/" 2>/dev/null || true
-fi
-if [[ -d "/etc/sddm.conf.d" ]]; then
-    cp -a "/etc/sddm.conf.d/." "$BACKUP_PATH/sddm/conf.d/" 2>/dev/null || true
-fi
-ok "SDDM backed up (user-readable files only)"
-
-# --- Kvantum ---
+# 7. Kvantum
 info "Backing up Kvantum configuration..."
-mkdir -p "$BACKUP_PATH/kvantum"
-if [[ -d "$HOME/.config/Kvantum" ]]; then
-    cp -a "$HOME/.config/Kvantum/." "$BACKUP_PATH/kvantum/" 2>/dev/null || true
-fi
-ok "Kvantum backed up"
+backup_dir "$HOME/.config/Kvantum" "$SESSION_DIR" "kvantum"
+ok "Kvantum configuration backed up"
 
-# --- Summary ---
-echo ""
-echo "╔══════════════════════════════════════════╗"
-echo "║           Backup Complete                ║"
-echo "╚══════════════════════════════════════════╝"
-echo ""
-info "Backup saved to: $BACKUP_PATH"
-info "Total backups: $(ls -1 "$BACKUP_DIR" | wc -l)"
-du -sh "$BACKUP_PATH" | awk '{print "Size: " $1}'
-echo ""
+# 8. SDDM (Read-only user check)
+info "Backing up SDDM settings (if readable)..."
+backup_file "/etc/sddm.conf" "$SESSION_DIR" "sddm"
+backup_dir "/etc/sddm.conf.d" "$SESSION_DIR" "sddm"
+ok "SDDM configuration backed up (where readable)"
 
-# Create a symlink to the latest backup
-ln -sfn "$BACKUP_PATH" "$BACKUP_DIR/latest"
-info "Latest backup symlink: $BACKUP_DIR/latest"
+finalize_backup_session "$SESSION_DIR"
+
+echo ""
+echo -e "${GREEN}${BOLD}✓ Backup successfully completed!${NC}"
+info "Saved to: ${SESSION_DIR}"
+info "Latest symlink: ${BACKUP_BASE_DIR}/latest"
 echo ""

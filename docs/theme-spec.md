@@ -1,4 +1,4 @@
-# Aether — Design Specification
+# Aether Ricing Project — Design Specification
 
 > A cohesive design system for a premium Arch KDE rice.
 > Every component — panel, dock, SDDM, terminal, GTK, Qt — must follow this spec.

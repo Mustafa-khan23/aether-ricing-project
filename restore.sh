@@ -1,55 +1,76 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — Restore Script
+# Aether Ricing Project — Safe Configuration Restore Script
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# Restores configuration from a previous Aether backup.
+# Restores previous configuration from an Aether timestamped backup.
+# Supports full restore or granular component-level restoration.
+#
+# Usage:
+#   bash restore.sh [--dry-run]
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
-BACKUP_DIR="$HOME/aether-backups"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BACKUP_DIR="${HOME}/aether-backups"
 
-GREEN='\033[0;32m'
-BLUE='\033[0;34m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-NC='\033[0m'
-
-info()  { echo -e "${BLUE}[INFO]${NC} $1"; }
-ok()    { echo -e "${GREEN}[OK]${NC} $1"; }
-warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
-err()   { echo -e "${RED}[ERROR]${NC} $1"; }
-
-echo ""
-echo "╔══════════════════════════════════════════╗"
-echo "║       Aether — Configuration Restore     ║"
-echo "╚══════════════════════════════════════════╝"
-echo ""
-
-if [[ ! -d "$BACKUP_DIR" ]]; then
-    err "No backups found at $BACKUP_DIR"
-    exit 1
+# Source shared library
+# shellcheck source=scripts/lib/common.sh
+if [[ -f "${SCRIPT_DIR}/scripts/lib/common.sh" ]]; then
+    source "${SCRIPT_DIR}/scripts/lib/common.sh"
 fi
 
-# List available backups
-echo "Available backups:"
-echo ""
-BACKUPS=($(ls -1 "$BACKUP_DIR" | grep -v "latest" | sort -r))
-
-if [[ ${#BACKUPS[@]} -eq 0 ]]; then
-    err "No backups found."
-    exit 1
-fi
-
-for i in "${!BACKUPS[@]}"; do
-    SIZE=$(du -sh "$BACKUP_DIR/${BACKUPS[$i]}" 2>/dev/null | awk '{print $1}')
-    echo "  [$((i+1))] ${BACKUPS[$i]}  ($SIZE)"
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run|-n) DRY_RUN=1 ;;
+        --help|-h) echo "Usage: $0 [--dry-run|-n]"; exit 0 ;;
+    esac
 done
 
 echo ""
-read -rp "Select backup to restore (1-${#BACKUPS[@]}, or 'q' to quit): " CHOICE
+echo -e "${CYAN}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}${BOLD}║              Aether — Configuration Restore               ║${NC}"
+echo -e "${CYAN}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}"
+echo ""
 
-if [[ "$CHOICE" == "q" ]]; then
+if [[ ! -d "$BACKUP_DIR" ]]; then
+    err "No backup directory found at: $BACKUP_DIR"
+    exit 1
+fi
+
+# Find available backups without parsing ls
+BACKUPS=()
+shopt -s nullglob
+for dir in "${BACKUP_DIR}"/*/; do
+    dir="${dir%/}"
+    b_name="$(basename "$dir")"
+    if [[ "$b_name" != "latest" ]]; then
+        BACKUPS+=("$b_name")
+    fi
+done
+shopt -u nullglob
+
+if [[ ${#BACKUPS[@]} -eq 0 ]]; then
+    err "No previous backups found in: $BACKUP_DIR"
+    exit 1
+fi
+
+# Sort backups reverse-chronologically
+IFS=$'\n' BACKUPS=($(sort -r <<<"${BACKUPS[*]}"))
+unset IFS
+
+echo "Available backups:"
+echo ""
+for i in "${!BACKUPS[@]}"; do
+    b_path="${BACKUP_DIR}/${BACKUPS[$i]}"
+    size=$(du -sh "$b_path" 2>/dev/null | cut -f1 || echo "unknown")
+    echo "  [$((i+1))] ${BACKUPS[$i]}  (${size})"
+done
+echo ""
+
+read -rp "$(echo -e "${YELLOW}[?]${NC} Select backup to restore (1-${#BACKUPS[@]}, or 'q' to quit): ")" CHOICE
+if [[ "$CHOICE" == "q" || "$CHOICE" == "Q" ]]; then
     echo "Cancelled."
     exit 0
 fi
@@ -59,126 +80,152 @@ if ! [[ "$CHOICE" =~ ^[0-9]+$ ]] || [[ "$CHOICE" -lt 1 ]] || [[ "$CHOICE" -gt ${
     exit 1
 fi
 
-RESTORE_PATH="$BACKUP_DIR/${BACKUPS[$((CHOICE-1))]}"
-info "Restoring from: $RESTORE_PATH"
+SELECTED_BACKUP="${BACKUPS[$((CHOICE-1))]}"
+RESTORE_PATH="${BACKUP_DIR}/${SELECTED_BACKUP}"
+info "Selected backup: ${RESTORE_PATH}"
 
-echo ""
-echo "This will restore the following components:"
-echo ""
+# Show manifest if available
+if [[ -f "${RESTORE_PATH}/manifest.txt" ]]; then
+    echo ""
+    echo -e "${DIM}── Manifest Preview ──${NC}"
+    head -n 6 "${RESTORE_PATH}/manifest.txt"
+    echo -e "${DIM}──────────────────────${NC}"
+    echo ""
+fi
 
-# Show what will be restored
-[[ -d "$RESTORE_PATH/kde" ]] && echo "  • KDE Plasma configuration"
-[[ -d "$RESTORE_PATH/latte" ]] && echo "  • Latte Dock configuration"
-[[ -d "$RESTORE_PATH/gtk" ]] && echo "  • GTK configuration"
-[[ -d "$RESTORE_PATH/shell" ]] && echo "  • Shell configuration (zsh, p10k)"
-[[ -d "$RESTORE_PATH/terminal" ]] && echo "  • Terminal configuration (Konsole)"
-[[ -d "$RESTORE_PATH/fastfetch" ]] && echo "  • Fastfetch configuration"
-[[ -d "$RESTORE_PATH/kvantum" ]] && echo "  • Kvantum configuration"
+# Prompt for restore scope
+echo "Select restoration scope:"
+echo "  [1] Full restore (All backed up components)"
+echo "  [2] KDE Plasma & Panels only"
+echo "  [3] Dock configuration only"
+echo "  [4] Shell configuration (.zshrc, .p10k.zsh) only"
+echo "  [5] Terminal (Konsole) only"
+echo "  [6] GTK settings only"
+echo "  [7] Kvantum only"
+echo "  [8] Cancel"
 
-echo ""
-warn "This will OVERWRITE your current configuration with the backup."
-read -rp "Continue? (y/N): " CONFIRM
-if [[ "$CONFIRM" != "y" && "$CONFIRM" != "Y" ]]; then
+read -rp "$(echo -e "${YELLOW}[?]${NC} Select scope [1-8] (default: 1): ")" SCOPE
+SCOPE="${SCOPE:-1}"
+
+[[ "$SCOPE" == "8" ]] && { echo "Cancelled."; exit 0; }
+
+warn "This will overwrite current configuration files for the chosen components."
+if ! ask_yes "Proceed with restoration?" "N"; then
     echo "Cancelled."
     exit 0
 fi
 
-# --- Restore KDE ---
-if [[ -d "$RESTORE_PATH/kde" ]]; then
-    info "Restoring KDE Plasma..."
-    for f in "$RESTORE_PATH/kde/"*; do
-        BASENAME=$(basename "$f")
-        if [[ -d "$f" ]]; then
-            if [[ "$BASENAME" == "color-schemes" ]]; then
-                mkdir -p "$HOME/.local/share/color-schemes"
-                cp -a "$f/." "$HOME/.local/share/color-schemes/" 2>/dev/null || true
-            elif [[ "$BASENAME" == "look-and-feel" ]]; then
-                mkdir -p "$HOME/.local/share/plasma/look-and-feel"
-                cp -a "$f/." "$HOME/.local/share/plasma/look-and-feel/" 2>/dev/null || true
+restore_kde() {
+    if [[ -d "${RESTORE_PATH}/kde" ]]; then
+        info "Restoring KDE Plasma configurations..."
+        mkdir -p "$HOME/.config"
+        for conf in "${RESTORE_PATH}/kde"/*; do
+            [[ -e "$conf" ]] || continue
+            local name
+            name="$(basename "$conf")"
+            if [[ -d "$conf" ]]; then
+                if [[ "$name" == "color-schemes" ]]; then
+                    mkdir -p "$HOME/.local/share/color-schemes"
+                    safe_copy "$conf/." "$HOME/.local/share/color-schemes/"
+                elif [[ "$name" == "look-and-feel" ]]; then
+                    mkdir -p "$HOME/.local/share/plasma/look-and-feel"
+                    safe_copy "$conf/." "$HOME/.local/share/plasma/look-and-feel/"
+                fi
+            else
+                safe_copy "$conf" "$HOME/.config/${name}"
             fi
-        else
-            cp -a "$f" "$HOME/.config/$BASENAME"
+        done
+        ok "KDE Plasma restored"
+    fi
+}
+
+restore_dock() {
+    if [[ -d "${RESTORE_PATH}/dock" ]]; then
+        info "Restoring Dock configurations..."
+        if [[ -d "${RESTORE_PATH}/dock/latte" ]]; then
+            mkdir -p "$HOME/.config/latte"
+            safe_copy "${RESTORE_PATH}/dock/latte/." "$HOME/.config/latte/"
         fi
-    done
-    ok "KDE Plasma restored"
-fi
-
-# --- Restore Latte ---
-if [[ -d "$RESTORE_PATH/latte" ]]; then
-    info "Restoring Latte Dock..."
-    mkdir -p "$HOME/.config/latte"
-    for f in "$RESTORE_PATH/latte/"*; do
-        BASENAME=$(basename "$f")
-        if [[ "$BASENAME" == "lattedockrc" ]]; then
-            cp -a "$f" "$HOME/.config/lattedockrc"
-        else
-            cp -a "$f" "$HOME/.config/latte/$BASENAME" 2>/dev/null || true
+        if [[ -f "${RESTORE_PATH}/dock/lattedockrc" ]]; then
+            safe_copy "${RESTORE_PATH}/dock/lattedockrc" "$HOME/.config/lattedockrc"
         fi
-    done
-    ok "Latte Dock restored"
-fi
+        if [[ -f "${RESTORE_PATH}/dock/latte-dock.desktop" ]]; then
+            mkdir -p "$HOME/.config/autostart"
+            safe_copy "${RESTORE_PATH}/dock/latte-dock.desktop" "$HOME/.config/autostart/"
+        fi
+        ok "Dock configuration restored"
+    fi
+}
 
-# --- Restore GTK ---
-if [[ -d "$RESTORE_PATH/gtk" ]]; then
-    info "Restoring GTK..."
-    if [[ -d "$RESTORE_PATH/gtk/gtk-3.0" ]]; then
-        cp -a "$RESTORE_PATH/gtk/gtk-3.0/." "$HOME/.config/gtk-3.0/" 2>/dev/null || true
+restore_shell() {
+    if [[ -d "${RESTORE_PATH}/shell" ]]; then
+        info "Restoring shell configurations..."
+        [[ -f "${RESTORE_PATH}/shell/zshrc" ]] && safe_copy "${RESTORE_PATH}/shell/zshrc" "$HOME/.zshrc"
+        [[ -f "${RESTORE_PATH}/shell/.zshrc" ]] && safe_copy "${RESTORE_PATH}/shell/.zshrc" "$HOME/.zshrc"
+        [[ -f "${RESTORE_PATH}/shell/p10k.zsh" ]] && safe_copy "${RESTORE_PATH}/shell/p10k.zsh" "$HOME/.p10k.zsh"
+        [[ -f "${RESTORE_PATH}/shell/.p10k.zsh" ]] && safe_copy "${RESTORE_PATH}/shell/.p10k.zsh" "$HOME/.p10k.zsh"
+        ok "Shell configuration restored"
     fi
-    if [[ -d "$RESTORE_PATH/gtk/gtk-4.0" ]]; then
-        cp -a "$RESTORE_PATH/gtk/gtk-4.0/." "$HOME/.config/gtk-4.0/" 2>/dev/null || true
-    fi
-    if [[ -f "$RESTORE_PATH/gtk/.gtkrc-2.0" ]]; then
-        cp -a "$RESTORE_PATH/gtk/.gtkrc-2.0" "$HOME/.gtkrc-2.0"
-    fi
-    ok "GTK restored"
-fi
+}
 
-# --- Restore Shell ---
-if [[ -d "$RESTORE_PATH/shell" ]]; then
-    info "Restoring shell configuration..."
-    if [[ -f "$RESTORE_PATH/shell/zshrc" ]]; then
-        cp -a "$RESTORE_PATH/shell/zshrc" "$HOME/.zshrc"
+restore_terminal() {
+    if [[ -d "${RESTORE_PATH}/terminal" ]]; then
+        info "Restoring terminal configurations..."
+        [[ -f "${RESTORE_PATH}/terminal/konsolerc" ]] && safe_copy "${RESTORE_PATH}/terminal/konsolerc" "$HOME/.config/konsolerc"
+        if [[ -d "${RESTORE_PATH}/terminal/konsole" ]]; then
+            mkdir -p "$HOME/.local/share/konsole"
+            safe_copy "${RESTORE_PATH}/terminal/konsole/." "$HOME/.local/share/konsole/"
+        fi
+        ok "Terminal configuration restored"
     fi
-    if [[ -f "$RESTORE_PATH/shell/p10k.zsh" ]]; then
-        cp -a "$RESTORE_PATH/shell/p10k.zsh" "$HOME/.p10k.zsh"
-    fi
-    ok "Shell restored"
-fi
+}
 
-# --- Restore Terminal ---
-if [[ -d "$RESTORE_PATH/terminal" ]]; then
-    info "Restoring terminal configuration..."
-    if [[ -f "$RESTORE_PATH/terminal/konsolerc" ]]; then
-        cp -a "$RESTORE_PATH/terminal/konsolerc" "$HOME/.config/konsolerc"
+restore_gtk() {
+    if [[ -d "${RESTORE_PATH}/gtk" ]]; then
+        info "Restoring GTK configurations..."
+        if [[ -d "${RESTORE_PATH}/gtk/gtk-3.0" ]]; then
+            mkdir -p "$HOME/.config/gtk-3.0"
+            safe_copy "${RESTORE_PATH}/gtk/gtk-3.0/." "$HOME/.config/gtk-3.0/"
+        fi
+        if [[ -d "${RESTORE_PATH}/gtk/gtk-4.0" ]]; then
+            mkdir -p "$HOME/.config/gtk-4.0"
+            safe_copy "${RESTORE_PATH}/gtk/gtk-4.0/." "$HOME/.config/gtk-4.0/"
+        fi
+        [[ -f "${RESTORE_PATH}/gtk/.gtkrc-2.0" ]] && safe_copy "${RESTORE_PATH}/gtk/.gtkrc-2.0" "$HOME/.gtkrc-2.0"
+        ok "GTK configuration restored"
     fi
-    if [[ -d "$RESTORE_PATH/terminal/konsole-profiles" ]]; then
-        mkdir -p "$HOME/.local/share/konsole"
-        cp -a "$RESTORE_PATH/terminal/konsole-profiles/." "$HOME/.local/share/konsole/" 2>/dev/null || true
+}
+
+restore_kvantum() {
+    if [[ -d "${RESTORE_PATH}/kvantum" ]]; then
+        info "Restoring Kvantum configuration..."
+        mkdir -p "$HOME/.config/Kvantum"
+        safe_copy "${RESTORE_PATH}/kvantum/." "$HOME/.config/Kvantum/"
+        ok "Kvantum restored"
     fi
-    ok "Terminal restored"
-fi
+}
 
-# --- Restore Fastfetch ---
-if [[ -d "$RESTORE_PATH/fastfetch" ]] && [[ "$(ls -A "$RESTORE_PATH/fastfetch")" ]]; then
-    info "Restoring fastfetch configuration..."
-    mkdir -p "$HOME/.config/fastfetch"
-    cp -a "$RESTORE_PATH/fastfetch/." "$HOME/.config/fastfetch/" 2>/dev/null || true
-    ok "Fastfetch restored"
-fi
-
-# --- Restore Kvantum ---
-if [[ -d "$RESTORE_PATH/kvantum" ]] && [[ "$(ls -A "$RESTORE_PATH/kvantum")" ]]; then
-    info "Restoring Kvantum configuration..."
-    mkdir -p "$HOME/.config/Kvantum"
-    cp -a "$RESTORE_PATH/kvantum/." "$HOME/.config/Kvantum/" 2>/dev/null || true
-    ok "Kvantum restored"
-fi
+case "$SCOPE" in
+    1)
+        restore_kde
+        restore_dock
+        restore_gtk
+        restore_shell
+        restore_terminal
+        restore_kvantum
+        ;;
+    2) restore_kde ;;
+    3) restore_dock ;;
+    4) restore_shell ;;
+    5) restore_terminal ;;
+    6) restore_gtk ;;
+    7) restore_kvantum ;;
+esac
 
 echo ""
-echo "╔══════════════════════════════════════════╗"
-echo "║           Restore Complete               ║"
-echo "╚══════════════════════════════════════════╝"
+echo -e "${GREEN}${BOLD}✓ Restoration complete!${NC}"
 echo ""
-warn "You may need to log out and log back in for all changes to take effect."
-warn "Or run: qdbus org.kde.KWin /KWin reconfigure && plasmashell --replace &"
+info "To apply restored desktop and window management settings:"
+echo "  systemctl --user restart plasma-plasmashell.service"
+echo "  # Or log out and log back in to your KDE session"
 echo ""

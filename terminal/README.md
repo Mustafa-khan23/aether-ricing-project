@@ -1,50 +1,44 @@
 # Terminal Configuration
 
-## Konsole
+## Konsole (KDE Terminal)
 
-The Aether rice includes a custom Konsole profile and color scheme.
+The Aether rice includes a custom Konsole profile and color scheme matching the deep-space palette.
 
 ### Files
 
-| File | Purpose |
-|---|---|
-| `konsole/AetherDark.colorscheme` | Terminal colors matching Aether palette |
-| `konsole/Aether.profile` | Konsole profile with proper font, spacing, margins |
-
-### Installation
-
-These files are installed by the main `install.sh` to:
-- `~/.local/share/konsole/AetherDark.colorscheme`
-- `~/.local/share/konsole/Aether.profile`
-
-### Color Mapping
-
-| Terminal Color | Aether Color | Hex |
+| File | Destination | Purpose |
 |---|---|---|
-| Background | bg-base | `#0C0F1C` |
-| Foreground | text-primary | `#F5F8FF` |
-| Red | negative | `#EB4048` |
-| Green | positive | `#46C476` |
-| Yellow / Amber | warning | `#FFAC2D` |
-| Blue / Cyan | accent | `#00D4FF` |
-| Magenta | visited | `#9B7AD2` |
-| Cyan | accent-glow | `#00B4DC` |
+| `konsole/AetherDark.colorscheme` | `~/.local/share/konsole/` | Terminal colors matching Aether palette |
+| `konsole/Aether.profile` | `~/.local/share/konsole/` | Konsole profile with font, spacing, and margins |
 
-### Profile Settings
+---
+
+### Color Palette Mapping
+
+| Terminal Color | Semantic Name | Hex Value |
+|---|---|---|
+| Background | Deep Navy (`bg-base`) | `#0C0F1C` |
+| Foreground | White (`text-primary`) | `#F5F8FF` |
+| Red | Error (`negative`) | `#EB4048` |
+| Green | Success (`positive`) | `#46C476` |
+| Yellow / Amber | Warning | `#FFAC2D` |
+| Cyan / Blue | Primary Accent | `#00D4FF` |
+| Magenta | Visited / Purple | `#9B7AD2` |
+| Light Cyan | Accent Glow | `#00B4DC` |
+
+---
+
+### Profile Specifications
 
 - **Font**: JetBrains Mono NL Nerd Font, 12pt
-- **Line spacing**: 2px
-- **Margins**: 12px
-- **Cursor**: I-beam, blinking, animated
-- **Scrollbar**: Right side, unlimited history
-- **Shell**: `/usr/bin/zsh`
+- **Line Spacing**: 2px
+- **Terminal Margins**: 12px
+- **Cursor**: I-beam, blinking, smooth animation
+- **History**: Unlimited scrollback
+- **Default Shell**: System default shell (`$SHELL` or `/usr/bin/zsh`)
 
-## Kitty
+---
 
-> ⚠️ **Kitty configuration is NOT modified by this project.**
+## Other Terminal Emulators (Alacritty / Kitty / Ghostty)
 
-A placeholder directory exists at `kitty/` for future use if you want to manage Kitty configuration here.
-
-## Alacritty
-
-Your system uses Alacritty as the default terminal. The Aether project does not modify Alacritty configuration, but you can adapt the color values from `docs/theme-spec.md` to your Alacritty config.
+Aether focuses on native KDE Plasma integration through Konsole. If you use a different terminal emulator, you can easily apply the color tokens documented in [`docs/theme-spec.md`](../docs/theme-spec.md) to your terminal's configuration file.

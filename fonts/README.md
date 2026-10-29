@@ -2,53 +2,52 @@
 
 ## Required Fonts
 
-The Aether rice uses two font families:
+The Aether rice uses two primary font families:
 
 ### UI Font: Inter
-- **Package**: `ttf-inter` (official repos)
+- **Package**: `inter-font` (Arch Linux official `[extra]` repository)
 - **Usage**: All KDE UI elements, window titles, menus, SDDM
-- **Weights needed**: Regular (400), Medium (500), SemiBold (600)
+- **Weights used**: Regular (400), Medium (500), SemiBold (600)
 
 ### Monospace Font: JetBrains Mono NL Nerd Font
-- **Package**: `ttf-jetbrains-mono-nerd` (official repos)
+- **Package**: `ttf-jetbrains-mono-nerd` (Arch Linux official `[extra]` repository)
 - **Usage**: Terminal (Konsole), code editors, fastfetch
-- **Already installed**: ✅ (detected on system)
 
-### Fallback: Noto Sans
-- **Package**: `noto-fonts` (official repos)
-- **Usage**: Fallback for Inter, emoji via `noto-fonts-emoji`
+### Fallback & Emoji: Noto Sans
+- **Packages**: `noto-fonts`, `noto-fonts-emoji` (Arch Linux official `[extra]` repository)
+- **Usage**: Universal glyph and emoji fallbacks
+
+---
 
 ## Installation
 
-Fonts are installed via `install.sh` using pacman:
+Fonts can be installed via `pacman`:
 
 ```bash
-sudo pacman -S --needed ttf-inter ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
+sudo pacman -S --needed inter-font ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji
 ```
 
-After installation, rebuild the font cache:
+After installation, refresh the font cache:
 
 ```bash
 fc-cache -fv
 ```
 
-## KDE Font Configuration
+To configure KDE Plasma typography automatically:
 
-The install script sets these via `kwriteconfig6`:
+```bash
+bash fonts/install.sh
+```
 
-| Setting | Font | Size |
-|---|---|---|
-| General font | Inter | 10 |
-| Small font | Inter | 8 |
-| Toolbar font | Inter Medium | 10 |
-| Menu font | Inter | 10 |
-| Window title font | Inter SemiBold | 10 |
-| Fixed width font | JetBrains Mono NL Nerd Font | 10 |
+---
 
-## Custom Fonts
+## KDE Font Configuration Specifications
 
-If you want to use custom/additional fonts:
-
-1. Place `.ttf` or `.otf` files in `~/.local/share/fonts/`
-2. Run `fc-cache -fv`
-3. Update font names in the KDE settings via System Settings → Fonts
+| Setting | Font Family | Size | Weight |
+|---|---|---|---|
+| General UI font | Inter | 10pt | Regular (400) |
+| Small font | Inter | 8pt | Regular (400) |
+| Toolbar font | Inter | 10pt | Medium (500) |
+| Menu font | Inter | 10pt | Regular (400) |
+| Window title font | Inter | 10pt | SemiBold (600) |
+| Fixed-width font | JetBrainsMonoNL Nerd Font | 10pt | Regular (400) |

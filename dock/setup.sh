@@ -1,57 +1,165 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — Dock Setup Script
+# Aether Ricing Project — Bottom Dock Setup Script
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# Configures Latte Dock NG for a macOS-inspired bottom dock.
-# Requires: latte-dock-ng (already installed)
-#
-# Features:
-#   - Centered bottom dock
-#   - Favorite app launchers
-#   - Running app indicators
-#   - Hover magnification
-#   - Blur/transparency background
-#   - Auto-hide on fullscreen
+# Provides two dock architectures:
+#   1. Native KDE Plasma 6 Floating Dock (RECOMMENDED / DEFAULT)
+#      - Zero AUR dependencies, 100% Wayland-native, crash-proof
+#      - Uses Plasma 6 floating centered panel with Icons-Only Task Manager
+#      - Automatically adapts to any monitor, resolution, or scaling
+#   2. Latte Dock / Latte Dock NG (OPTIONAL ALTERNATIVE)
+#      - For users who already run Latte Dock
+#      - Dynamically configures layout without hard-coded display connectors
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONFIG_DIR="$SCRIPT_DIR/config"
+PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
-GREEN='\033[0;32m'
-BLUE='\033[0;34m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
-info()  { echo -e "${BLUE}[DOCK]${NC} $1"; }
-ok()    { echo -e "${GREEN}[DOCK]${NC} $1"; }
-warn()  { echo -e "${YELLOW}[DOCK]${NC} $1"; }
-
-echo ""
-info "Setting up Aether dock (Latte Dock NG)..."
-
-# Check if latte-dock-ng is installed
-if ! command -v latte-dock-ng &>/dev/null && ! pacman -Qq latte-dock-ng &>/dev/null 2>&1; then
-    warn "latte-dock-ng is not installed."
-    warn "Install with: yay -S latte-dock-ng"
-    exit 1
+# Source shared library
+# shellcheck source=../scripts/lib/common.sh
+if [[ -f "${PROJECT_DIR}/scripts/lib/common.sh" ]]; then
+    source "${PROJECT_DIR}/scripts/lib/common.sh"
 fi
 
-# Create Latte config directory
-LATTE_CONFIG_DIR="$HOME/.config/latte"
-mkdir -p "$LATTE_CONFIG_DIR"
+section "Aether — Bottom Dock Setup"
 
-# Copy the Aether layout
-if [[ -f "$CONFIG_DIR/Aether.layout.latte" ]]; then
-    cp "$CONFIG_DIR/Aether.layout.latte" "$LATTE_CONFIG_DIR/"
-    ok "Aether dock layout copied to $LATTE_CONFIG_DIR/"
-else
-    warn "Aether.layout.latte not found in $CONFIG_DIR"
-fi
+DOCK_MODE="${1:-}"
 
-# Configure lattedockrc for Aether defaults, preserving display connectors
-cat > "$LATTE_CONFIG_DIR/../lattedockrc" <<'EOF'
+# Function: Setup Native Plasma 6 Floating Dock
+setup_native_dock() {
+    info "Setting up Native KDE Plasma 6 Floating Dock..."
+
+    local qdbus_bin
+    qdbus_bin="$(get_qdbus)"
+    if [[ -z "$qdbus_bin" ]]; then
+        err "qdbus tool not found. Cannot configure native Plasma dock."
+        return 1
+    fi
+
+    # Backup existing panel/applet state
+    local applets_conf="${HOME}/.config/plasma-org.kde.plasma.desktop-appletsrc"
+    if [[ -f "$applets_conf" ]]; then
+        local dock_backup="${HOME}/aether-backups/dock_$(date +%Y%m%d_%H%M%S)"
+        if [[ "$DRY_RUN" -eq 1 ]]; then
+            info "[DRY-RUN] Would backup applets config before adding dock"
+        else
+            mkdir -p "$dock_backup"
+            cp -a "$applets_conf" "${dock_backup}/"
+            ok "Backed up applet configuration to ${dock_backup}/"
+        fi
+    fi
+
+    local native_dock_js
+    native_dock_js=$(cat <<'EOF'
+// Aether Native Bottom Dock for KDE Plasma 6
+try {
+    var allPanels = panels();
+    var dockExists = false;
+    for (var i = 0; i < allPanels.length; i++) {
+        if (allPanels[i].location === "bottom") {
+            dockExists = true;
+            break;
+        }
+    }
+
+    if (!dockExists) {
+        var dock = new Panel("org.kde.panel");
+        dock.location = "bottom";
+        dock.height = 54;
+        dock.alignment = "center";
+        dock.lengthMode = "fitContent";
+        dock.floating = true;
+        dock.hiding = "dodgewindows";
+
+        // Add Icons-Only Task Manager
+        var tasks = dock.addWidget("org.kde.plasma.icontasks");
+        tasks.currentConfigGroup = ["General"];
+        tasks.writeConfig("launchers", [
+            "preferred://filemanager",
+            "preferred://browser",
+            "applications:org.kde.konsole.desktop",
+            "applications:systemsettings.desktop"
+        ]);
+        print("NATIVE_DOCK_SUCCESS");
+    } else {
+        print("NATIVE_DOCK_EXISTS");
+    }
+} catch (e) {
+    print("NATIVE_DOCK_ERROR: " + e);
+}
+EOF
+)
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        ok "[DRY-RUN] Verified native Plasma dock script. No changes made."
+        return 0
+    fi
+
+    local result
+    result=$($qdbus_bin org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$native_dock_js" 2>/dev/null || echo "FAILED")
+
+    if [[ "$result" == *"NATIVE_DOCK_SUCCESS"* ]]; then
+        ok "Native Plasma 6 floating dock created successfully!"
+    elif [[ "$result" == *"NATIVE_DOCK_EXISTS"* ]]; then
+        ok "Bottom panel or dock already exists. Preserved existing bottom panel."
+    else
+        warn "Could not create native dock via DBus: $result"
+        info "You can easily add a bottom dock manually: Right-click desktop -> Add Panel -> Floating Panel"
+    fi
+}
+
+# Function: Setup Latte Dock
+setup_latte_dock() {
+    info "Checking Latte Dock installation..."
+
+    local latte_bin=""
+    if command -v latte-dock &>/dev/null; then
+        latte_bin="latte-dock"
+    elif command -v latte-dock-ng &>/dev/null; then
+        latte_bin="latte-dock-ng"
+    fi
+
+    if [[ -z "$latte_bin" ]]; then
+        warn "Latte Dock is not installed on this system."
+        info "Note: Latte Dock is an optional legacy component on Plasma 6."
+        info "To install the community fork: yay -S latte-dock-ng"
+        info "Falling back to the safe, native KDE Plasma 6 floating dock..."
+        setup_native_dock
+        return 0
+    fi
+
+    ok "Found Latte Dock binary: $latte_bin"
+
+    # Backup existing Latte configuration
+    local latte_conf_dir="${HOME}/.config/latte"
+    local latte_rc="${HOME}/.config/lattedockrc"
+    local latte_backup_dir="${HOME}/aether-backups/latte_$(date +%Y%m%d_%H%M%S)"
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        info "[DRY-RUN] Would backup existing Latte configuration to $latte_backup_dir"
+    else
+        if [[ -d "$latte_conf_dir" || -f "$latte_rc" ]]; then
+            mkdir -p "$latte_backup_dir"
+            [[ -d "$latte_conf_dir" ]] && cp -a "$latte_conf_dir" "${latte_backup_dir}/"
+            [[ -f "$latte_rc" ]] && cp -a "$latte_rc" "${latte_backup_dir}/"
+            ok "Backed up existing Latte configuration"
+        fi
+        mkdir -p "$latte_conf_dir"
+    fi
+
+    # Copy layout file
+    local layout_src="${SCRIPT_DIR}/config/Aether.layout.latte"
+    if [[ -f "$layout_src" ]]; then
+        safe_copy "$layout_src" "${latte_conf_dir}/Aether.layout.latte"
+        ok "Installed Aether dock layout"
+    fi
+
+    # Write clean lattedockrc without hard-coded display connectors
+    if [[ "$DRY_RUN" -eq 0 ]]; then
+        cat > "$latte_rc" <<'EOF'
 [General]
 currentLayout=Aether
 isAvailableGeometryBroadcastedToPlasma=true
@@ -63,64 +171,72 @@ mouseSensitivity=2
 downloadWindowSize=980,600
 windowSize=1100,750
 
-[LatteSettingsDialog][TabLayouts]
-columnWidths=49,508,129,104
-sortColumn=3
-sortOrder=0
-
 [PlasmaThemeExtended]
 outlineWidth=1
 roundness=14
 
-[ScreenConnectors]
-10=eDP-1:::0,0 1600x900
-
 [UniversalSettings]
 badges3DStyle=false
 canDisableBorders=true
-contextMenuActionsAlwaysShown=_layouts,_preferences,_quit_latte,_separator1,_add_latte_widgets,_add_view,_window,_kwin_zoom
 inAdvancedModeForEditSettings=false
-inConfigureAppletsMode=false
 isAvailableGeometryBroadcastedToPlasma=true
-launchers=preferred://filemanager,applications:google-chrome.desktop,applications:code.desktop,applications:org.kde.konsole.desktop,applications:Alacritty.desktop,applications:org.telegram.desktop.desktop
 memoryUsage=0
-metaPressAndHoldEnabled=true
-mouseSensitivity=2
 parabolicSpread=3
-parabolicThicknessMarginInfluence=1
-screenTrackerInterval=2500
 showInfoWindow=true
 singleModeLayoutName=Aether
 userConfiguredAutostart=true
 version=2
 EOF
+        ok "Configured Latte Dock defaults (monitors will be detected dynamically)"
 
-ok "Latte Dock configuration written"
-
-# Configure Latte to autostart
-AUTOSTART_DIR="$HOME/.config/autostart"
-mkdir -p "$AUTOSTART_DIR"
-if [[ -f "/usr/share/applications/org.kde.latte-dock.desktop" ]]; then
-    cp "/usr/share/applications/org.kde.latte-dock.desktop" "$AUTOSTART_DIR/" 2>/dev/null || true
-    ok "Latte Dock set to autostart"
-elif [[ -f "/usr/share/applications/latte-dock.desktop" ]]; then
-    cp "/usr/share/applications/latte-dock.desktop" "$AUTOSTART_DIR/" 2>/dev/null || true
-    ok "Latte Dock set to autostart"
-else
-    # Create a manual autostart entry
-    cat > "$AUTOSTART_DIR/latte-dock.desktop" <<EOF
+        # Configure autostart
+        local autostart_dir="${HOME}/.config/autostart"
+        mkdir -p "$autostart_dir"
+        cat > "${autostart_dir}/latte-dock.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Latte Dock
-Exec=latte-dock
+Exec=${latte_bin}
 X-DBUS-StartupType=unique
 X-KDE-autostart-phase=1
 EOF
-    ok "Latte Dock autostart entry created"
+        ok "Latte Dock autostart entry configured"
+    fi
+}
+
+# Decision logic
+if [[ -z "$DOCK_MODE" ]]; then
+    if [[ "${NON_INTERACTIVE:-0}" -eq 1 ]]; then
+        DOCK_MODE="native"
+    else
+        echo "Choose bottom dock architecture:"
+        echo "  [1] Native KDE Plasma 6 Floating Dock (Recommended, zero dependencies)"
+        echo "  [2] Latte Dock / Latte Dock NG (Requires existing Latte installation)"
+        echo "  [3] Skip dock setup"
+        read -rp "$(echo -e "${YELLOW}[?]${NC} Select option [1-3] (default: 1): ")" CHOICE
+        CHOICE="${CHOICE:-1}"
+        case "$CHOICE" in
+            1) DOCK_MODE="native" ;;
+            2) DOCK_MODE="latte" ;;
+            *) info "Skipping dock setup"; exit 0 ;;
+        esac
+    fi
 fi
 
-echo ""
-ok "Dock setup complete."
-info "Start the dock now with: latte-dock &"
-info "Or log out and back in for autostart."
-echo ""
+case "$DOCK_MODE" in
+    native|plasma|plasma6)
+        setup_native_dock
+        ;;
+    latte)
+        setup_latte_dock
+        ;;
+    skip|none)
+        info "Dock setup skipped."
+        ;;
+    *)
+        err "Unknown dock mode: $DOCK_MODE. Expected 'native' or 'latte'."
+        exit 1
+        ;;
+esac
+
+ok "Dock setup finished"

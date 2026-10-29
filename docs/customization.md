@@ -1,4 +1,4 @@
-# Aether — Customization Guide
+# Aether Ricing Project — Customization Guide
 
 ## Changing Colors
 

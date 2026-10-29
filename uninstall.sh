@@ -1,171 +1,149 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — Uninstall Script
+# Aether Ricing Project — Uninstaller Script
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# Removes ONLY what Aether installed. Does NOT delete system packages
-# or user data. Restores from the most recent backup if available.
+# Removes ONLY Aether-installed files and configurations.
+# Does NOT delete user data, shell history, or system-wide shared dependencies.
+# Offers to restore previous configurations from backup.
+#
+# Usage:
+#   bash uninstall.sh [--dry-run]
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKUP_DIR="$HOME/aether-backups"
+BACKUP_DIR="${HOME}/aether-backups"
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-BLUE='\033[0;34m'
-YELLOW='\033[1;33m'
-CYAN='\033[0;36m'
-BOLD='\033[1m'
-NC='\033[0m'
+# Source shared library
+# shellcheck source=scripts/lib/common.sh
+if [[ -f "${SCRIPT_DIR}/scripts/lib/common.sh" ]]; then
+    source "${SCRIPT_DIR}/scripts/lib/common.sh"
+fi
 
-info()    { echo -e "${BLUE}[INFO]${NC} $1"; }
-ok()      { echo -e "${GREEN}[ OK ]${NC} $1"; }
-warn()    { echo -e "${YELLOW}[WARN]${NC} $1"; }
-err()     { echo -e "${RED}[ERR ]${NC} $1"; }
-section() { echo -e "\n${CYAN}${BOLD}═══ $1 ═══${NC}\n"; }
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run|-n) DRY_RUN=1 ;;
+        -y|--non-interactive) NON_INTERACTIVE=1 ;;
+        --help|-h) echo "Usage: $0 [--dry-run|-n] [-y|--non-interactive]"; exit 0 ;;
+    esac
+done
 
-ask_yes() {
-    read -rp "$(echo -e "${YELLOW}[?]${NC} $1 (y/N): ")" REPLY
-    [[ "$REPLY" =~ ^[Yy]$ ]]
-}
+export NON_INTERACTIVE DRY_RUN
 
 echo ""
-echo -e "${CYAN}${BOLD}"
-echo "  Aether — Uninstall"
-echo -e "${NC}"
+echo -e "${CYAN}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}${BOLD}║              Aether — Uninstallation Wizard               ║${NC}"
+echo -e "${CYAN}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}"
+echo ""
 
-echo "This script will remove Aether-specific configurations."
-echo "It will NOT remove installed packages or delete your data."
+echo "This script will remove Aether-specific desktop customizations."
+echo "It will NOT remove system packages or delete personal data."
 echo ""
-echo "The following will be removed/reverted:"
-echo ""
+echo "Components that will be removed / reverted:"
 echo "  • AetherDark color scheme from ~/.local/share/color-schemes/"
-echo "  • Aether Konsole profile + color scheme"
+echo "  • Revert active color scheme to standard BreezeDark"
+echo "  • Aether Konsole terminal profile and colorscheme"
 echo "  • Aether fastfetch configuration"
-echo "  • Aether source line from .zshrc"
-echo "  • Latte Dock autostart entry (Aether-created)"
-echo ""
-echo "If a backup exists, it will be used to restore previous config."
+echo "  • Aether additions line from ~/.zshrc"
+echo "  • Latte Dock autostart entry (if created)"
+echo "  • SDDM drop-in theme configuration (optional, requires sudo)"
 echo ""
 
-if ! ask_yes "Proceed with uninstallation?"; then
+if ! ask_yes "Proceed with uninstallation?" "Y"; then
     echo "Cancelled."
     exit 0
 fi
 
-# ─── Remove Aether Color Scheme ─────────────────────────────────────────────
+# 1. Color Scheme
 section "Color Scheme"
-
-if [[ -f "$HOME/.local/share/color-schemes/AetherDark.colors" ]]; then
-    rm "$HOME/.local/share/color-schemes/AetherDark.colors"
-    ok "AetherDark color scheme removed"
-
-    # Restore to Breeze Dark
-    if command -v plasma-apply-colorscheme &>/dev/null; then
-        plasma-apply-colorscheme BreezeDark 2>/dev/null || true
-        ok "Color scheme reverted to BreezeDark"
-    fi
-else
-    info "AetherDark color scheme not found (already removed?)"
+COLOR_SCHEME="$HOME/.local/share/color-schemes/AetherDark.colors"
+if [[ -f "$COLOR_SCHEME" ]]; then
+    run_cmd rm -f "$COLOR_SCHEME"
+    ok "Removed AetherDark color scheme"
 fi
 
-# ─── Remove Konsole Aether Profile ──────────────────────────────────────────
+if command -v plasma-apply-colorscheme &>/dev/null; then
+    run_cmd plasma-apply-colorscheme BreezeDark 2>/dev/null || true
+    ok "Reverted active color scheme to BreezeDark"
+fi
+
+# 2. Terminal (Konsole)
 section "Terminal"
+for kfile in "$HOME/.local/share/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/Aether.profile"; do
+    if [[ -f "$kfile" ]]; then
+        run_cmd rm -f "$kfile"
+        ok "Removed $(basename "$kfile")"
+    fi
+done
 
-if [[ -f "$HOME/.local/share/konsole/AetherDark.colorscheme" ]]; then
-    rm "$HOME/.local/share/konsole/AetherDark.colorscheme"
-    ok "Konsole AetherDark color scheme removed"
-fi
-
-if [[ -f "$HOME/.local/share/konsole/Aether.profile" ]]; then
-    rm "$HOME/.local/share/konsole/Aether.profile"
-    ok "Konsole Aether profile removed"
-fi
-
-# ─── Remove Fastfetch Config ────────────────────────────────────────────────
+# 3. Fastfetch
 section "Fastfetch"
-
-if [[ -f "$HOME/.config/fastfetch/config.jsonc" ]]; then
-    # Only remove if it's the Aether config
-    if grep -q "Aether" "$HOME/.config/fastfetch/config.jsonc" 2>/dev/null; then
-        rm "$HOME/.config/fastfetch/config.jsonc"
-        ok "Aether fastfetch config removed"
+FASTFETCH_CONF="$HOME/.config/fastfetch/config.jsonc"
+if [[ -f "$FASTFETCH_CONF" ]]; then
+    # Verify it is Aether's config
+    if grep -qE "(Aether|user-name@host-name)" "$FASTFETCH_CONF" 2>/dev/null; then
+        run_cmd rm -f "$FASTFETCH_CONF"
+        ok "Removed Aether fastfetch configuration"
     else
-        info "Fastfetch config doesn't appear to be Aether's — skipping"
+        info "Preserved custom fastfetch configuration"
     fi
 fi
 
-# ─── Remove Zsh Source Line ─────────────────────────────────────────────────
+# 4. Shell (.zshrc)
 section "Shell"
-
-AETHER_LINE="source ~/My-ArchScripts/shell/zsh/aether.zsh"
-if [[ -f "$HOME/.zshrc" ]] && grep -qF "$AETHER_LINE" "$HOME/.zshrc"; then
-    # Remove the source line and the comment above it
-    sed -i '/# Aether rice additions/d' "$HOME/.zshrc"
-    sed -i "\|$AETHER_LINE|d" "$HOME/.zshrc"
-    # Remove trailing blank lines
-    sed -i -e :a -e '/^\n*$/{$d;N;ba' -e '}' "$HOME/.zshrc" 2>/dev/null || true
-    ok "Aether source line removed from .zshrc"
-else
-    info "No Aether line found in .zshrc"
+if [[ -f "$HOME/.zshrc" ]]; then
+    if grep -q "aether.zsh" "$HOME/.zshrc" 2>/dev/null; then
+        if [[ "$DRY_RUN" -eq 1 ]]; then
+            info "[DRY-RUN] Would remove Aether source lines from ~/.zshrc"
+        else
+            sed -i '/# Aether/d' "$HOME/.zshrc"
+            sed -i '/aether\.zsh/d' "$HOME/.zshrc"
+            ok "Removed Aether lines from ~/.zshrc"
+        fi
+    else
+        info "No Aether configuration lines found in ~/.zshrc"
+    fi
 fi
 
-# ─── Remove Latte Autostart ─────────────────────────────────────────────────
+# 5. Dock Autostart
 section "Dock"
+for dentry in "$HOME/.config/autostart/latte-dock.desktop" "$HOME/.config/autostart/org.kde.latte-dock.desktop"; do
+    if [[ -f "$dentry" ]]; then
+        run_cmd rm -f "$dentry"
+        ok "Removed dock autostart: $(basename "$dentry")"
+    fi
+done
 
-if [[ -f "$HOME/.config/autostart/latte-dock.desktop" ]]; then
-    rm "$HOME/.config/autostart/latte-dock.desktop"
-    ok "Latte Dock autostart entry removed"
-fi
-
-# ─── Restore from Backup ────────────────────────────────────────────────────
-section "Restore Previous Configuration"
-
-if [[ -d "$BACKUP_DIR/latest" ]]; then
-    if ask_yes "Restore your previous configuration from backup?"; then
-        bash "$SCRIPT_DIR/restore.sh"
+# 6. SDDM Drop-In Theme
+section "SDDM Login Theme"
+SDDM_DROPIN="/etc/sddm.conf.d/10-aether-theme.conf"
+if [[ -f "$SDDM_DROPIN" ]]; then
+    info "Found active SDDM theme drop-in: $SDDM_DROPIN"
+    if ask_yes "Remove Aether SDDM theme? (requires sudo)" "Y"; then
+        run_cmd sudo rm -f "$SDDM_DROPIN"
+        run_cmd sudo rm -rf "/usr/share/sddm/themes/aether"
+        ok "Removed Aether SDDM configuration"
     else
-        info "Skipping restore. Backup remains at: $BACKUP_DIR/"
+        info "Kept SDDM configuration intact"
     fi
 else
-    warn "No backup found. KDE defaults will be used."
-    info "You may want to reset via System Settings."
+    info "No Aether SDDM drop-in found"
 fi
 
-# ─── SDDM ───────────────────────────────────────────────────────────────────
-section "SDDM Theme"
-
-if [[ -d "/usr/share/sddm/themes/aether" ]]; then
-    echo "The Aether SDDM theme is still installed (requires root to remove)."
-    if ask_yes "Remove Aether SDDM theme? (requires sudo)"; then
-        sudo rm -rf /usr/share/sddm/themes/aether
-        if [[ -f "/etc/sddm.conf.d/aether-theme.conf" ]]; then
-            sudo rm /etc/sddm.conf.d/aether-theme.conf
-        fi
-        # Restore previous SDDM theme from backup if available
-        SDDM_BACKUP=$(ls /etc/sddm.conf.aether-backup.* 2>/dev/null | tail -1 || true)
-        if [[ -n "$SDDM_BACKUP" ]]; then
-            sudo cp "$SDDM_BACKUP" /etc/sddm.conf
-            ok "SDDM configuration restored from backup"
-        fi
-        ok "Aether SDDM theme removed"
+# 7. Restore from backup
+section "Backup Restoration"
+if [[ -d "$BACKUP_DIR" ]]; then
+    if [[ "${NON_INTERACTIVE:-0}" -eq 0 ]] && ask_yes "Would you like to restore your pre-installation configuration from backup now?" "N"; then
+        bash "${SCRIPT_DIR}/restore.sh"
     else
-        info "SDDM theme kept. Remove manually: sudo rm -rf /usr/share/sddm/themes/aether"
+        info "Skipping restore. Your backups remain safe in: ${BACKUP_DIR}/"
     fi
-else
-    info "Aether SDDM theme not installed"
 fi
 
-# ─── Summary ────────────────────────────────────────────────────────────────
-section "Uninstall Complete"
-
-echo "Aether-specific configurations have been removed."
+section "Uninstallation Complete"
+echo -e "${GREEN}${BOLD}Aether desktop configurations have been removed.${NC}"
 echo ""
-echo "Packages installed by Aether (fonts, icons, etc.) were NOT removed."
-echo "To remove them manually:"
-echo "  sudo pacman -Rs ttf-inter kvantum qt5ct qt6ct"
-echo "  yay -Rs bibata-cursor-theme-bin"
-echo ""
-warn "Log out and back in for all changes to take effect."
+warn "Log out and back in to your session for all changes to take full effect."
 echo ""

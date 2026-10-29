@@ -1,112 +1,142 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — SDDM Theme Install Script
+# Aether Ricing Project — SDDM Theme Installer (Safe, Drop-In Method)
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# ⚠️  THIS SCRIPT REQUIRES ROOT PRIVILEGES
-# It copies the Aether SDDM theme to /usr/share/sddm/themes/
-# and sets it as the active theme.
+# Installs the Aether SDDM theme to /usr/share/sddm/themes/aether
+# and activates it via a non-destructive drop-in file:
+#   /etc/sddm.conf.d/10-aether-theme.conf
+#
+# Safety Architecture:
+#   - Requires root privileges (sudo)
+#   - Validates that SDDM and theme files are present
+#   - NEVER overwrites or wipes unrelated settings in /etc/sddm.conf
+#   - Creates timestamped backups of all existing SDDM configuration
+#   - Does NOT restart or stop the active display manager session
+#   - Reversible in one command by removing the drop-in file
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-THEME_SRC="$SCRIPT_DIR/theme/aether"
+THEME_SRC="${SCRIPT_DIR}/theme/aether"
 THEME_DEST="/usr/share/sddm/themes/aether"
+SDDM_CONF="/etc/sddm.conf"
+SDDM_CONF_D="/etc/sddm.conf.d"
+DROPIN_FILE="${SDDM_CONF_D}/10-aether-theme.conf"
 
+# Terminal formatting
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
 YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
 NC='\033[0m'
 
-info()  { echo -e "${BLUE}[SDDM]${NC} $1"; }
-ok()    { echo -e "${GREEN}[SDDM]${NC} $1"; }
-warn()  { echo -e "${YELLOW}[SDDM]${NC} $1"; }
-err()   { echo -e "${RED}[SDDM]${NC} $1"; }
+info() { echo -e "${BLUE}[SDDM]${NC} $*"; }
+ok()   { echo -e "${GREEN}[SDDM]${NC} $*"; }
+warn() { echo -e "${YELLOW}[SDDM]${NC} $*"; }
+err()  { echo -e "${RED}[SDDM]${NC} $*" >&2; }
 
 echo ""
-echo "╔══════════════════════════════════════════╗"
-echo "║       Aether — SDDM Theme Installer     ║"
-echo "║                                          ║"
-echo "║   ⚠️  This script requires root access    ║"
-echo "╚══════════════════════════════════════════╝"
+echo -e "${CYAN}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}${BOLD}║              Aether — SDDM Theme Installer                ║${NC}"
+echo -e "${CYAN}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}"
 echo ""
 
-# Check root
+# 1. Root check
 if [[ "$EUID" -ne 0 ]]; then
-    err "This script must be run as root (sudo)."
+    err "This script modifies system directories and must be run as root."
     info "Usage: sudo bash sddm/install.sh"
     exit 1
 fi
 
-# Check source
-if [[ ! -f "$THEME_SRC/Main.qml" ]]; then
-    err "Theme source not found at: $THEME_SRC"
+# 2. Check SDDM installation
+if ! command -v sddm &>/dev/null; then
+    err "SDDM is not installed on this system."
+    info "Install it with: sudo pacman -S sddm"
     exit 1
 fi
 
-# Backup current SDDM config
-info "Backing up current SDDM configuration..."
-if [[ -f "/etc/sddm.conf" ]]; then
-    cp -a "/etc/sddm.conf" "/etc/sddm.conf.aether-backup.$(date +%Y%m%d_%H%M%S)"
-    ok "Backed up /etc/sddm.conf"
+# 3. Verify theme files
+if [[ ! -f "${THEME_SRC}/Main.qml" ]] || [[ ! -f "${THEME_SRC}/theme.conf" ]]; then
+    err "Theme source files missing from: ${THEME_SRC}"
+    exit 1
 fi
 
-# Show current theme
-CURRENT_THEME=$(grep "^Current=" /etc/sddm.conf 2>/dev/null | cut -d= -f2 || echo "unknown")
-info "Current SDDM theme: $CURRENT_THEME"
+# 4. Display installation plan & request confirmation
+echo "This will perform the following actions:"
+echo "  1. Backup any existing SDDM configuration"
+echo "  2. Install Aether theme to ${THEME_DEST}"
+echo "  3. Create drop-in configuration: ${DROPIN_FILE}"
+echo "     (Preserving all other settings in ${SDDM_CONF} and ${SDDM_CONF_D})"
+echo ""
+warn "SDDM is a system-level component. An invalid configuration can affect graphical login."
 
-echo ""
-warn "This will:"
-echo "  1. Copy Aether theme to $THEME_DEST"
-echo "  2. Set 'aether' as the active SDDM theme in /etc/sddm.conf"
-echo ""
-read -rp "Continue? (y/N): " CONFIRM
-if [[ "$CONFIRM" != "y" && "$CONFIRM" != "Y" ]]; then
+read -rp "$(echo -e "${YELLOW}[?]${NC} Proceed with SDDM theme installation? (y/N): ")" CONFIRM
+if [[ ! "$CONFIRM" =~ ^[Yy]$ ]]; then
     echo "Cancelled."
     exit 0
 fi
 
-# Install theme files
-info "Installing Aether SDDM theme..."
-mkdir -p "$THEME_DEST"
-cp -a "$THEME_SRC/." "$THEME_DEST/"
-ok "Theme files copied to $THEME_DEST"
+# 5. Create backup
+TIMESTAMP=$(date +%Y%m%d_%H%M%S)
+BACKUP_DIR="/etc/sddm-backup-${TIMESTAMP}"
+mkdir -p "$BACKUP_DIR"
 
-# Handle wallpaper
-WALLPAPER_DIR="$SCRIPT_DIR/../wallpapers/sddm"
-if [[ -d "$WALLPAPER_DIR" ]] && ls "$WALLPAPER_DIR"/*.{jpg,png} 1>/dev/null 2>&1; then
-    WALLPAPER=$(ls "$WALLPAPER_DIR"/*.{jpg,png} 2>/dev/null | head -1)
-    if [[ -n "$WALLPAPER" ]]; then
-        cp "$WALLPAPER" "$THEME_DEST/background.jpg"
-        ok "Wallpaper copied: $(basename "$WALLPAPER")"
-    fi
-else
-    warn "No SDDM wallpaper found in wallpapers/sddm/"
-    warn "Place a wallpaper there and re-run, or add manually to $THEME_DEST/background.jpg"
+if [[ -f "$SDDM_CONF" ]]; then
+    cp -a "$SDDM_CONF" "${BACKUP_DIR}/sddm.conf"
+    ok "Backed up ${SDDM_CONF} to ${BACKUP_DIR}/sddm.conf"
 fi
 
-# Set as active theme
-info "Setting Aether as active SDDM theme..."
-mkdir -p /etc/sddm.conf.d
-cat > /etc/sddm.conf.d/aether-theme.conf <<EOF
+if [[ -d "$SDDM_CONF_D" ]]; then
+    mkdir -p "${BACKUP_DIR}/conf.d"
+    cp -a "${SDDM_CONF_D}/." "${BACKUP_DIR}/conf.d/" 2>/dev/null || true
+    ok "Backed up ${SDDM_CONF_D} to ${BACKUP_DIR}/conf.d/"
+fi
+
+# 6. Copy theme files
+info "Installing Aether theme files..."
+mkdir -p "$THEME_DEST"
+cp -a "${THEME_SRC}/." "${THEME_DEST}/"
+
+# Handle custom wallpaper if provided
+SDDM_WALLPAPER_DIR="${SCRIPT_DIR}/../wallpapers/sddm"
+if [[ -d "$SDDM_WALLPAPER_DIR" ]]; then
+    shopt -s nullglob
+    WALLPAPERS=("${SDDM_WALLPAPER_DIR}"/*.jpg "${SDDM_WALLPAPER_DIR}"/*.png)
+    shopt -u nullglob
+    if [[ ${#WALLPAPERS[@]} -gt 0 ]]; then
+        cp -a "${WALLPAPERS[0]}" "${THEME_DEST}/background.jpg"
+        ok "Applied wallpaper from wallpapers/sddm: $(basename "${WALLPAPERS[0]}")"
+    fi
+fi
+
+# Ensure proper read permissions for sddm user
+chmod -R a+r "$THEME_DEST"
+find "$THEME_DEST" -type d -exec chmod 755 {} \;
+ok "Theme files installed with correct permissions at ${THEME_DEST}"
+
+# 7. Apply drop-in configuration
+mkdir -p "$SDDM_CONF_D"
+cat > "$DROPIN_FILE" <<'EOF'
+# Aether SDDM Theme Drop-In Configuration
+# Generated by Aether Rice Installer
 [Theme]
 Current=aether
 EOF
-
-# Also update main sddm.conf if it exists
-if [[ -f "/etc/sddm.conf" ]]; then
-    sed -i 's/^Current=.*/Current=aether/' /etc/sddm.conf 2>/dev/null || true
-fi
-
-ok "SDDM theme set to 'aether'"
+chmod 644 "$DROPIN_FILE"
+ok "Created drop-in configuration: ${DROPIN_FILE}"
 
 echo ""
-echo "╔══════════════════════════════════════════╗"
-echo "║       SDDM Theme Installed              ║"
-echo "╚══════════════════════════════════════════╝"
+echo -e "${GREEN}${BOLD}✓ Aether SDDM theme installed successfully!${NC}"
 echo ""
-info "The Aether login screen will appear at next login."
-info "To preview: sudo sddm --test-mode (if supported)"
-info "To revert:  Change 'Current=aether' to 'Current=$CURRENT_THEME' in /etc/sddm.conf"
+info "The new theme will be active upon your next logout or system reboot."
+info "To preview the theme without logging out:"
+echo "  sddm-greeter-qt6 --test-mode --theme ${THEME_DEST}"
+echo "  # or for Qt5 SDDM: sddm-greeter --test-mode --theme ${THEME_DEST}"
+echo ""
+info "To revert this change at any time, simply remove the drop-in file:"
+echo "  sudo rm \"${DROPIN_FILE}\""
 echo ""

@@ -1,214 +1,135 @@
-# Aether — Troubleshooting
+# Aether Ricing Project — Troubleshooting & Recovery Guide
 
-## Common Issues
-
-### Panel doesn't appear after running setup.sh
-
-**Cause**: The Plasma scripting API may fail silently on some Plasma versions.
-
-**Fix**:
-```bash
-# Try running the script manually
-qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$(cat panel/aether-panel-layout.js)"
-
-# Or restart Plasma shell
-plasmashell --replace &>/dev/null & disown
-```
-
-If the scripting API doesn't work:
-1. Right-click desktop → "Enter Edit Mode"
-2. Click "Add Panel" → "Empty Panel"
-3. Add widgets manually (launcher, spacer, pager, tray, clock)
+This guide provides safe, verified diagnostic and recovery steps for common KDE Plasma 6 desktop scenarios.
 
 ---
 
-### Colors don't apply / look wrong
+## 1. Top Panel or Dock Issues
 
-**Cause**: KDE caches color schemes. The cache may be stale.
+### Missing Top Panel
+If your top panel disappears or fails to create:
+1. **Restore default KDE panel layout immediately**:
+   ```bash
+   bash scripts/utilities/reset-component.sh panel
+   ```
+   Or evaluate via DBus directly:
+   ```bash
+   qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript 'loadTemplate("org.kde.plasma.desktop.defaultPanel")'
+   ```
+2. **Or restore from your Aether backup**:
+   ```bash
+   bash restore.sh
+   # Choose [2] KDE Plasma & Panels only
+   ```
 
-**Fix**:
+### Restarting the Plasma Shell Safely
+In KDE Plasma 6, desktop components are supervised by systemd. **Never run `plasmashell --replace`**, which creates orphaned unmanaged processes and freezes Wayland sessions.
+
+Use the official systemd user unit command:
 ```bash
-# Re-apply
-plasma-apply-colorscheme BreezeDark  # reset first
-plasma-apply-colorscheme AetherDark  # then apply
-
-# Or clear cache and restart
-rm -rf ~/.cache/plasma* 2>/dev/null
-plasmashell --replace &>/dev/null & disown
+systemctl --user restart plasma-plasmashell.service
 ```
 
 ---
 
-### Fonts not showing
+## 2. Appearance & Color Issues
 
-**Cause**: Font package not installed or font cache not refreshed.
-
-**Fix**:
+### Colors Don't Immediately Update
+KDE Plasma caches color schemes. If colors do not update immediately:
 ```bash
-# Check if Inter is available
-fc-list | grep -i inter
+# Re-apply via Plasma CLI
+plasma-apply-colorscheme BreezeDark  # temporary reset
+plasma-apply-colorscheme AetherDark  # apply Aether
 
-# If not found, install
-sudo pacman -S ttf-inter
-
-# Refresh cache
-fc-cache -fv
-
-# Log out and back in
-```
-
----
-
-### Latte Dock not starting
-
-**Cause**: Latte Dock NG may not be properly installed or conflicts with other docks.
-
-**Fix**:
-```bash
-# Check installation
-pacman -Qi latte-dock-ng
-
-# Start manually
-latte-dock &
-
-# Check logs
-journalctl --user -u latte-dock --no-pager | tail -20
-
-# If it crashes, reset config
-rm -rf ~/.config/latte/
-bash dock/setup.sh
-latte-dock &
-```
-
----
-
-### SDDM theme doesn't show
-
-**Cause**: SDDM config may not point to the right theme.
-
-**Fix**:
-```bash
-# Check current theme
-cat /etc/sddm.conf | grep Current
-cat /etc/sddm.conf.d/*.conf 2>/dev/null | grep Current
-
-# Ensure the theme directory exists
-ls /usr/share/sddm/themes/aether/
-
-# Re-apply
-sudo bash sddm/install.sh
-```
-
----
-
-### Blur not working
-
-**Cause**: Compositing might be disabled or using software renderer.
-
-**Fix**:
-```bash
-# Check compositing
-kwriteconfig6 --file kwinrc --group Compositing --key Enabled true
-kwriteconfig6 --file kwinrc --group Compositing --key Backend OpenGL
-kwriteconfig6 --file kwinrc --group Compositing --key GLCore true
-
-# Re-enable blur
-kwriteconfig6 --file kwinrc --group Plugins --key blurEnabled true
-
-# Reconfigure
+# Or reload KWin compositor
 qdbus6 org.kde.KWin /KWin reconfigure
 ```
 
----
-
-### Cursor theme not changing
-
-**Cause**: Cursor themes need to be set in multiple places (KDE + GTK + environment).
-
-**Fix**:
-```bash
-# Set in KDE
-plasma-apply-cursortheme Bibata-Modern-Ice
-
-# Set in environment (add to ~/.config/plasma-workspace/env/cursor.sh)
-mkdir -p ~/.config/plasma-workspace/env
-echo 'export XCURSOR_THEME=Bibata-Modern-Ice' > ~/.config/plasma-workspace/env/cursor.sh
-echo 'export XCURSOR_SIZE=24' >> ~/.config/plasma-workspace/env/cursor.sh
-
-# Log out and back in
-```
+### Fonts Not Displaying Properly
+If Inter or JetBrains Mono fonts appear substituted:
+1. Verify package installation:
+   ```bash
+   pacman -Q inter-font ttf-jetbrains-mono-nerd
+   ```
+2. Refresh the fontconfig cache:
+   ```bash
+   fc-cache -fv
+   ```
+3. Re-run font setup:
+   ```bash
+   bash fonts/install.sh
+   ```
 
 ---
 
-### GTK apps look different from Qt apps
+## 3. SDDM Login Issues
 
-**Cause**: GTK theme settings are separate from KDE.
+### Login Screen Theme Doesn't Appear
+1. Check that the drop-in override exists:
+   ```bash
+   cat /etc/sddm.conf.d/10-aether-theme.conf
+   ```
+   Expected output:
+   ```ini
+   [Theme]
+   Current=aether
+   ```
+2. Preview the theme directly in test mode:
+   ```bash
+   # Modern Qt6 SDDM:
+   sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/aether
 
-**Fix**:
+   # Qt5 SDDM:
+   sddm-greeter --test-mode --theme /usr/share/sddm/themes/aether
+   ```
+
+### Reverting SDDM Theme
+To revert to your previous SDDM theme at any time:
 ```bash
-# Ensure breeze-gtk is installed
-sudo pacman -S breeze-gtk
-
-# Re-apply GTK settings
-bash update.sh
-
-# Check settings
-cat ~/.config/gtk-3.0/settings.ini
-cat ~/.config/gtk-4.0/settings.ini
+sudo rm /etc/sddm.conf.d/10-aether-theme.conf
 ```
-
-For stubborn GTK4 apps (like Nautilus), ensure `gtk-application-prefer-dark-theme=true` is set.
+Your underlying `/etc/sddm.conf` and all other system settings remain completely intact.
 
 ---
 
-### Fastfetch shows errors or doesn't run
+## 4. Dock Customization & Recovery
 
-**Fix**:
-```bash
-# Check installation
-which fastfetch
+### Native Plasma 6 Dock
+- To edit, resize, or add widgets: Right-click the bottom dock → click **Show Panel Configuration**.
+- To change autohide behavior: In the panel configuration bar, change **Visibility** to *Always Visible*, *Auto Hide*, or *Dodge Windows*.
 
-# Install if missing
-sudo pacman -S fastfetch
-
-# Test with Aether config
-fastfetch --config ~/.config/fastfetch/config.jsonc
-
-# If JSON errors, validate the config
-python -m json.tool ~/.config/fastfetch/config.jsonc
-```
+### Latte Dock (Optional Alternative)
+If you opted for Latte Dock and it does not start:
+1. Verify package:
+   ```bash
+   pacman -Q latte-dock-ng 2>/dev/null || pacman -Q latte-dock
+   ```
+2. Test start from terminal to observe output:
+   ```bash
+   latte-dock
+   ```
+3. If Latte crashes under newer Qt6 libraries, switch to Aether's native dock:
+   ```bash
+   bash dock/setup.sh native
+   ```
 
 ---
 
-## Safe Recovery
+## 5. Safe Desktop Recovery Options
 
-### Full reset to pre-Aether state
+### Revert All Aether Customizations
 ```bash
-bash restore.sh     # Interactive — pick a backup to restore
+bash uninstall.sh
 ```
 
-### Reset individual component
+### Granular Component Reset
 ```bash
-bash scripts/utilities/reset-component.sh colors
-bash scripts/utilities/reset-component.sh panel
-# Run without args to see all options
+bash scripts/utilities/reset-component.sh <component>
 ```
+Supported components: `colors`, `fonts`, `icons`, `cursor`, `panel`, `dock`, `kwin`, `konsole`, `fastfetch`, `gtk`.
 
-### Nuclear option (reset KDE completely)
-> ⚠️ This resets ALL KDE settings, not just Aether's.
+### Interactive Backup Restoration
 ```bash
-# Backup first!
-bash backup.sh
-
-# Reset KDE
-rm -rf ~/.config/plasma-org.kde.plasma.desktop-appletsrc
-rm -rf ~/.config/plasmashellrc
-# Then log out and back in
+bash restore.sh
 ```
-
-## Getting Help
-
-1. Check [Arch Wiki — KDE](https://wiki.archlinux.org/title/KDE)
-2. Check [Arch Wiki — SDDM](https://wiki.archlinux.org/title/SDDM)
-3. Check `journalctl --user -b` for KDE-related errors
-4. Check `~/.xsession-errors` or `journalctl -b | grep sddm` for SDDM issues
+Lets you pick any timestamped backup from `~/aether-backups/` and restore either all files or a specific component.

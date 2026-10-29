@@ -1,0 +1,15 @@
+# Aether Ricing Project - .gitignore
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Temporary files
+/tmp/
+*.tmp
+*.log
+
+# User local backups (should never be committed)
+aether-backups/
+backups/
+*.backup.*

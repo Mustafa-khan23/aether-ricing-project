@@ -1,12 +1,12 @@
 [SddmGreeterTheme]
 Name=Aether
 Description=A deep space login theme for Arch Linux. Dark navy background with subtle blur, clean typography, and cyan accent.
-Author=Aether Rice Project
-Copyright=(C) 2024
+Author=Mustafa Khan
+Copyright=(c) 2026 Mustafa Khan
 Type=sddm-theme
 Version=1.0
 Website=
-Screenshot=preview.png
+Screenshot=background.jpg
 MainScript=Main.qml
 ConfigFile=theme.conf
 TranslationsDirectory=translations

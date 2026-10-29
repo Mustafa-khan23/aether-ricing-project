@@ -74,6 +74,3 @@ ButtonsOnLeft=
 ButtonsOnRight=IAX
 library=org.kde.breeze
 theme=Breeze
-
-[Xwayland]
-Scale=1.2

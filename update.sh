@@ -1,83 +1,87 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — Update Script
+# Aether Ricing Project — Update Script
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# Pulls latest changes from git and re-applies configuration.
-# Does NOT re-install packages or modify SDDM.
+# Pulls latest changes from Git repository and updates installed configs.
+# Non-destructive: does not touch user files or re-run root SDDM installation.
+#
+# Usage:
+#   bash update.sh [--dry-run]
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-BLUE='\033[0;34m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-NC='\033[0m'
-
-info()  { echo -e "${BLUE}[INFO]${NC} $1"; }
-ok()    { echo -e "${GREEN}[ OK ]${NC} $1"; }
-warn()  { echo -e "${YELLOW}[WARN]${NC} $1"; }
-
-echo ""
-echo "Aether — Update"
-echo ""
-
-# Pull latest if this is a git repo
-if [[ -d "$SCRIPT_DIR/.git" ]]; then
-    info "Pulling latest changes..."
-    cd "$SCRIPT_DIR"
-    git pull --ff-only 2>/dev/null && ok "Repository updated" || warn "Git pull failed (conflicts?)"
-    cd - >/dev/null
-else
-    info "Not a git repository. Applying current local files."
+# Source shared library
+# shellcheck source=scripts/lib/common.sh
+if [[ -f "${SCRIPT_DIR}/scripts/lib/common.sh" ]]; then
+    source "${SCRIPT_DIR}/scripts/lib/common.sh"
 fi
 
-# Re-apply color scheme
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run|-n) DRY_RUN=1 ;;
+        --help|-h) echo "Usage: $0 [--dry-run|-n]"; exit 0 ;;
+    esac
+done
+
+echo ""
+echo -e "${CYAN}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}${BOLD}║                 Aether — Dotfiles Update                  ║${NC}"
+echo -e "${CYAN}${BOLD}╚═══════════════════════════════════════════════════════════╝${NC}"
+echo ""
+
+# 1. Pull Git updates if in repository
+if [[ -d "${SCRIPT_DIR}/.git" ]]; then
+    info "Checking for upstream repository updates..."
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+        info "[DRY-RUN] Would run: git pull --ff-only"
+    else
+        git -C "$SCRIPT_DIR" pull --ff-only 2>/dev/null && ok "Repository updated successfully" || warn "Git pull skipped or failed (uncommitted local changes?)"
+    fi
+fi
+
+# 2. Re-apply Color Scheme
 info "Updating color scheme..."
-mkdir -p "$HOME/.local/share/color-schemes"
-cp "$SCRIPT_DIR/kde/colors/AetherDark.colors" "$HOME/.local/share/color-schemes/"
+safe_copy "${SCRIPT_DIR}/kde/colors/AetherDark.colors" "$HOME/.local/share/color-schemes/AetherDark.colors"
+if command -v plasma-apply-colorscheme &>/dev/null; then
+    run_cmd plasma-apply-colorscheme AetherDark 2>/dev/null || true
+fi
 ok "Color scheme updated"
 
-# Re-apply Konsole theme
-info "Updating Konsole theme..."
-mkdir -p "$HOME/.local/share/konsole"
-cp "$SCRIPT_DIR/terminal/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/"
-cp "$SCRIPT_DIR/terminal/konsole/Aether.profile" "$HOME/.local/share/konsole/"
-ok "Konsole theme updated"
+# 3. Re-apply Konsole Theme
+info "Updating terminal profile & colorscheme..."
+safe_copy "${SCRIPT_DIR}/terminal/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/AetherDark.colorscheme"
+safe_copy "${SCRIPT_DIR}/terminal/konsole/Aether.profile" "$HOME/.local/share/konsole/Aether.profile"
+ok "Terminal theme updated"
 
-# Re-apply fastfetch
+# 4. Re-apply Fastfetch
 info "Updating fastfetch configuration..."
-mkdir -p "$HOME/.config/fastfetch"
-cp "$SCRIPT_DIR/shell/fastfetch/config.jsonc" "$HOME/.config/fastfetch/"
-ok "Fastfetch config updated"
+safe_copy "${SCRIPT_DIR}/shell/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+ok "Fastfetch configuration updated"
 
-# Re-apply GTK settings
+# 5. Re-apply GTK Consistency Settings
 info "Updating GTK settings..."
-[[ -d "$HOME/.config/gtk-3.0" ]] && cp "$SCRIPT_DIR/gtk/settings/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
-[[ -d "$HOME/.config/gtk-4.0" ]] && cp "$SCRIPT_DIR/gtk/settings/gtk4-settings.ini" "$HOME/.config/gtk-4.0/settings.ini"
+[[ -d "$HOME/.config/gtk-3.0" ]] && safe_copy "${SCRIPT_DIR}/gtk/settings/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
+[[ -d "$HOME/.config/gtk-4.0" ]] && safe_copy "${SCRIPT_DIR}/gtk/settings/gtk4-settings.ini" "$HOME/.config/gtk-4.0/settings.ini"
 ok "GTK settings updated"
 
-# Re-apply fonts & cursor
-info "Ensuring fonts & cursor settings..."
-[[ -x "$SCRIPT_DIR/fonts/install.sh" ]] && bash "$SCRIPT_DIR/fonts/install.sh" >/dev/null 2>&1 || true
-
-# Re-apply dock layout
-if [[ -f "$SCRIPT_DIR/dock/config/Aether.layout.latte" ]]; then
-    mkdir -p "$HOME/.config/latte"
-    cp "$SCRIPT_DIR/dock/config/Aether.layout.latte" "$HOME/.config/latte/"
+# 6. Re-apply Fonts
+info "Ensuring font settings..."
+if [[ -f "${SCRIPT_DIR}/fonts/install.sh" ]]; then
+    bash "${SCRIPT_DIR}/fonts/install.sh" >/dev/null 2>&1 || true
 fi
 
-# Reconfigure KWin
+# 7. Reconfigure KWin
 info "Reconfiguring KWin..."
-if command -v qdbus6 &>/dev/null; then
-    qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
-elif command -v qdbus &>/dev/null; then
-    qdbus org.kde.KWin /KWin reconfigure 2>/dev/null || true
+QDBUS="$(get_qdbus)"
+if [[ -n "$QDBUS" ]]; then
+    run_cmd $QDBUS org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    ok "KWin effects reloaded"
 fi
-ok "KWin reconfigured"
 
 echo ""
-ok "Aether update complete!"
-warn "Log out and back in if colors/fonts don't update immediately."
+echo -e "${GREEN}${BOLD}✓ Aether update complete!${NC}"
 echo ""

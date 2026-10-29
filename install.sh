@@ -1,42 +1,85 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — Main Installation Script
+# Aether Ricing Project — Master Desktop Installation & Setup Script
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# A safe, interactive, modular installer for the Aether KDE rice.
+# A safe, modular, profile-based installer for the Aether Arch + KDE Plasma 6 rice.
 #
-# Features:
-#   - Detects Arch Linux + KDE Plasma
-#   - Shows what will change BEFORE changing anything
-#   - Creates backups before modifications
-#   - Modular: each section can be skipped
-#   - No system-critical modifications without explicit approval
-#   - No rm -rf, no blind overwrites
+# Core Safety Guarantees:
+#   - Validates Arch Linux, KDE Plasma 6, and graphical session
+#   - Creates an automated timestamped backup before modifying any files
+#   - Non-destructive: user-level configuration first, zero system-critical changes
+#   - Safe default: uses KDE Plasma 6 native floating dock (zero AUR dependencies)
+#   - Full preview / dry-run mode (--dry-run)
+#   - Modular profiles: Minimal, Standard (Default), Full, Custom
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# ─── Colors ─────────────────────────────────────────────────────────────────
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-YELLOW='\033[1;33m'
-BOLD='\033[1m'
-DIM='\033[2m'
-NC='\033[0m'
+# Source shared library
+# shellcheck source=scripts/lib/common.sh
+if [[ -f "${SCRIPT_DIR}/scripts/lib/common.sh" ]]; then
+    source "${SCRIPT_DIR}/scripts/lib/common.sh"
+fi
 
-info()    { echo -e "${BLUE}[INFO]${NC} $1"; }
-ok()      { echo -e "${GREEN}[ OK ]${NC} $1"; }
-warn()    { echo -e "${YELLOW}[WARN]${NC} $1"; }
-err()     { echo -e "${RED}[ERR ]${NC} $1"; }
-section() { echo -e "\n${CYAN}${BOLD}═══ $1 ═══${NC}\n"; }
+# ─── Default Options & CLI Flag Parsing ──────────────────────────────────────
+PROFILE="standard"
+NON_INTERACTIVE=0
+DRY_RUN=0
 
-ask_yes() {
-    read -rp "$(echo -e "${YELLOW}[?]${NC} $1 (y/N): ")" REPLY
-    [[ "$REPLY" =~ ^[Yy]$ ]]
+print_usage() {
+    cat << EOF
+Aether Rice Installer — KDE Plasma 6 on Arch Linux
+
+Usage:
+  bash install.sh [OPTIONS]
+
+Options:
+  -p, --profile <name>      Installation profile:
+                              minimal  - Appearance only (colors, fonts, icons, KWin blur)
+                              standard - Minimal + Top Panel + Native Dock + Terminal + Fastfetch (Default)
+                              full     - Standard + GTK consistency + SDDM theme (requires sudo)
+                              custom   - Interactively select every individual component
+  -n, --dry-run             Preview all actions and commands without modifying files
+  -y, --non-interactive     Automatically accept confirmations (uses profile defaults)
+  -h, --help                Show this help message and exit
+
+Examples:
+  bash install.sh                   # Standard interactive installation
+  bash install.sh --dry-run         # Safe dry-run preview
+  bash install.sh --profile minimal # Lightweight appearance-only setup
+EOF
 }
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -p|--profile)
+            PROFILE="$2"
+            shift 2
+            ;;
+        -n|--dry-run)
+            DRY_RUN=1
+            shift
+            ;;
+        -y|--non-interactive)
+            NON_INTERACTIVE=1
+            shift
+            ;;
+        -h|--help)
+            print_usage
+            exit 0
+            ;;
+        *)
+            err "Unknown option: $1"
+            print_usage
+            exit 1
+            ;;
+    esac
+done
+
+export DRY_RUN NON_INTERACTIVE
 
 # ─── Banner ─────────────────────────────────────────────────────────────────
 clear
@@ -50,318 +93,373 @@ cat << 'BANNER'
     ██║  ██║███████╗   ██║   ██║  ██║███████╗██║  ██║
     ╚═╝  ╚═╝╚══════╝   ╚═╝   ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
 
-        Arch KDE Rice — Premium Desktop Experience
+        Aether Ricing Project by Mustafa Khan
 
 BANNER
 echo -e "${NC}"
 
-# ─── Pre-flight Checks ──────────────────────────────────────────────────────
-section "Pre-flight Checks"
+if [[ "$DRY_RUN" -eq 1 ]]; then
+    warn "Running in PREVIEW / DRY-RUN mode. No changes will be written to disk."
+    echo ""
+fi
 
-# Check Arch Linux
-if [[ ! -f /etc/arch-release ]]; then
-    err "This script is designed for Arch Linux."
+# ─── Pre-flight Checks ──────────────────────────────────────────────────────
+section "Pre-flight Verification"
+
+# 1. Arch Linux verification
+if ! check_arch_linux; then
+    err "Incompatible distribution detected."
+    err "Aether is engineered specifically for Arch Linux and its verified derivatives."
     exit 1
 fi
 ok "Arch Linux detected"
 
-# Check KDE Plasma
-if ! command -v plasmashell &>/dev/null; then
-    err "KDE Plasma not found. This rice requires KDE Plasma 6."
+# 2. KDE Plasma verification
+PLASMA_VERSION="$(detect_plasma_version)"
+if [[ "$PLASMA_VERSION" == "none" ]]; then
+    err "KDE Plasma (plasmashell) was not found."
+    err "This project requires KDE Plasma 6."
     exit 1
 fi
-PLASMA_VERSION=$(plasmashell --version 2>/dev/null | grep -oP '[\d.]+' || echo "unknown")
-ok "KDE Plasma $PLASMA_VERSION detected"
+ok "KDE Plasma ${PLASMA_VERSION} detected"
 
-# Check display server
-SESSION_TYPE="${XDG_SESSION_TYPE:-unknown}"
-ok "Session type: $SESSION_TYPE"
+# 3. Session type
+SESSION_TYPE="$(detect_session_type)"
+ok "Display session: ${SESSION_TYPE}"
 
-# Check AUR helper
-AUR_HELPER=""
-if command -v paru &>/dev/null; then
-    AUR_HELPER="paru"
-elif command -v yay &>/dev/null; then
-    AUR_HELPER="yay"
+# 4. Configuration tools
+KWRITE="$(get_kwriteconfig)"
+if [[ -z "$KWRITE" ]]; then
+    err "Neither kwriteconfig6 nor kwriteconfig5 was found."
+    exit 1
 fi
+ok "KDE configuration tool: ${KWRITE}"
+
+QDBUS="$(get_qdbus)"
+if [[ -z "$QDBUS" ]]; then
+    warn "qdbus tool not found. Programmatic panel/dock creation will be limited."
+fi
+
+# 5. AUR helper detection
+AUR_HELPER="$(detect_aur_helper)"
 if [[ -n "$AUR_HELPER" ]]; then
-    ok "AUR helper: $AUR_HELPER"
+    ok "AUR helper: ${AUR_HELPER}"
 else
-    warn "No AUR helper found (yay/paru). AUR packages will need manual installation."
+    info "No AUR helper (paru/yay) detected. Official Arch packages will be used."
 fi
 
-# ─── Installation Plan ──────────────────────────────────────────────────────
-section "Installation Plan"
+# ─── Profile / Component Selection ──────────────────────────────────────────
+section "Installation Plan & Profile"
 
-echo "The following changes will be made:"
+# Component selection flags
+INSTALL_PACKAGES=1
+INSTALL_COLORS=1
+INSTALL_FONTS=1
+INSTALL_ICONS=1
+INSTALL_KWIN=1
+INSTALL_PANEL=1
+INSTALL_DOCK=1
+INSTALL_TERMINAL=1
+INSTALL_FASTFETCH=1
+INSTALL_SHELL=1
+INSTALL_GTK=0
+INSTALL_SDDM=0
+
+apply_profile() {
+    case "$PROFILE" in
+        minimal)
+            INSTALL_PANEL=0
+            INSTALL_DOCK=0
+            INSTALL_TERMINAL=0
+            INSTALL_FASTFETCH=0
+            INSTALL_SHELL=0
+            INSTALL_GTK=0
+            INSTALL_SDDM=0
+            ;;
+        standard)
+            INSTALL_GTK=1
+            INSTALL_SDDM=0
+            ;;
+        full)
+            INSTALL_GTK=1
+            INSTALL_SDDM=1
+            ;;
+        custom)
+            echo "Select components to configure:"
+            ask_yes "Install system packages (fonts, themes)?" "Y" && INSTALL_PACKAGES=1 || INSTALL_PACKAGES=0
+            ask_yes "Apply AetherDark color scheme?" "Y" && INSTALL_COLORS=1 || INSTALL_COLORS=0
+            ask_yes "Apply typography (Inter UI, JetBrains Mono)?" "Y" && INSTALL_FONTS=1 || INSTALL_FONTS=0
+            ask_yes "Set Papirus-Dark icons?" "Y" && INSTALL_ICONS=1 || INSTALL_ICONS=0
+            ask_yes "Configure KWin blur, animations & virtual desktops?" "Y" && INSTALL_KWIN=1 || INSTALL_KWIN=0
+            ask_yes "Create Aether top panel?" "Y" && INSTALL_PANEL=1 || INSTALL_PANEL=0
+            ask_yes "Configure bottom dock (native Plasma 6 or Latte)?" "Y" && INSTALL_DOCK=1 || INSTALL_DOCK=0
+            ask_yes "Install Konsole profile & colorscheme?" "Y" && INSTALL_TERMINAL=1 || INSTALL_TERMINAL=0
+            ask_yes "Install custom fastfetch configuration?" "Y" && INSTALL_FASTFETCH=1 || INSTALL_FASTFETCH=0
+            ask_yes "Add Aether shell additions to ~/.zshrc?" "Y" && INSTALL_SHELL=1 || INSTALL_SHELL=0
+            ask_yes "Configure GTK3/GTK4 dark mode consistency?" "Y" && INSTALL_GTK=1 || INSTALL_GTK=0
+            ask_yes "Install Aether SDDM login theme (requires sudo)?" "N" && INSTALL_SDDM=1 || INSTALL_SDDM=0
+            ;;
+        *)
+            err "Unknown profile '$PROFILE'. Available: minimal, standard, full, custom"
+            exit 1
+            ;;
+    esac
+}
+
+apply_profile
+
+# Display chosen plan
+echo "Target Profile: ${BOLD}${PROFILE}${NC}"
 echo ""
-echo -e "  ${GREEN}[USER]${NC} Install official packages (pacman)"
-echo -e "  ${GREEN}[USER]${NC} Install AUR packages ($AUR_HELPER)"
-echo -e "  ${GREEN}[USER]${NC} Install AetherDark color scheme"
-echo -e "  ${GREEN}[USER]${NC} Configure KDE colors, fonts, icons, cursor"
-echo -e "  ${GREEN}[USER]${NC} Configure KWin effects (blur, animations)"
-echo -e "  ${GREEN}[USER]${NC} Create top panel with widgets"
-echo -e "  ${GREEN}[USER]${NC} Configure Latte Dock (bottom dock)"
-echo -e "  ${GREEN}[USER]${NC} Install Konsole theme + profile"
-echo -e "  ${GREEN}[USER]${NC} Install fastfetch configuration"
-echo -e "  ${GREEN}[USER]${NC} Add Aether shell additions to .zshrc (sourced, non-destructive)"
-echo -e "  ${GREEN}[USER]${NC} Configure GTK3/GTK4 dark mode consistency"
-echo -e "  ${GREEN}[USER]${NC} Set up 4 virtual desktops"
-echo -e "  ${YELLOW}[ROOT]${NC} Install SDDM theme (optional, requires sudo)"
+echo "Selected components:"
+[[ "$INSTALL_PACKAGES" -eq 1 ]] && echo -e "  • ${GREEN}[USER]${NC} Official packages (fonts, theme engines, fastfetch)"
+[[ "$INSTALL_COLORS" -eq 1 ]]   && echo -e "  • ${GREEN}[USER]${NC} AetherDark color scheme"
+[[ "$INSTALL_FONTS" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Typography settings (Inter UI, JetBrains Mono)"
+[[ "$INSTALL_ICONS" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Papirus-Dark icon theme"
+[[ "$INSTALL_KWIN" -eq 1 ]]     && echo -e "  • ${GREEN}[USER]${NC} KWin effects (blur, magic lamp, 4 virtual desktops)"
+[[ "$INSTALL_PANEL" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Aether top panel (launcher, tray, universal clock)"
+[[ "$INSTALL_DOCK" -eq 1 ]]     && echo -e "  • ${GREEN}[USER]${NC} Bottom dock (native Plasma 6 or Latte)"
+[[ "$INSTALL_TERMINAL" -eq 1 ]] && echo -e "  • ${GREEN}[USER]${NC} Konsole Aether profile & colors"
+[[ "$INSTALL_FASTFETCH" -eq 1 ]]&& echo -e "  • ${GREEN}[USER]${NC} Fastfetch system summary configuration"
+[[ "$INSTALL_SHELL" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Sourced Zsh aliases (non-destructive ~/.zshrc addition)"
+[[ "$INSTALL_GTK" -eq 1 ]]      && echo -e "  • ${GREEN}[USER]${NC} GTK3/GTK4 consistency settings"
+[[ "$INSTALL_SDDM" -eq 1 ]]     && echo -e "  • ${YELLOW}[ROOT]${NC} SDDM login theme (optional drop-in, requires sudo)"
 echo ""
 
-if ! ask_yes "Proceed with installation?"; then
-    echo "Cancelled."
+if ! ask_yes "Proceed with installation?" "Y"; then
+    echo "Installation cancelled by user."
     exit 0
 fi
 
-# ─── Backup ─────────────────────────────────────────────────────────────────
-section "Creating Backup"
+# ─── Automatic Safety Backup ────────────────────────────────────────────────
+section "Creating Safety Backup"
 
-bash "$SCRIPT_DIR/backup.sh"
-
-# ─── Install Packages ───────────────────────────────────────────────────────
-section "Installing Packages"
-
-# Parse package lists (skip comments and empty lines)
-OFFICIAL_PKGS=$(grep -vE '^\s*(#|$)' "$SCRIPT_DIR/packages/official-packages.txt" | awk '{print $1}' || true)
-AUR_PKGS=$(grep -vE '^\s*(#|$)' "$SCRIPT_DIR/packages/aur-packages.txt" | awk '{print $1}' || true)
-
-if [[ -n "$OFFICIAL_PKGS" ]]; then
-    info "Installing official packages..."
-    echo "$OFFICIAL_PKGS" | xargs sudo pacman -S --needed --noconfirm 2>/dev/null || {
-        warn "Some packages may have failed. Continuing..."
-    }
-    ok "Official packages installed"
-fi
-
-if [[ -n "$AUR_HELPER" ]] && [[ -n "$AUR_PKGS" ]]; then
-    info "Installing AUR packages..."
-    echo "$AUR_PKGS" | xargs $AUR_HELPER -S --needed --noconfirm 2>/dev/null || {
-        warn "Some AUR packages may have failed. Continuing..."
-    }
-    ok "AUR packages installed"
-elif [[ -n "$AUR_PKGS" ]]; then
-    warn "Skipping AUR packages (no AUR helper found)"
-fi
-
-# Refresh font cache
-info "Refreshing font cache..."
-fc-cache -f 2>/dev/null
-ok "Font cache refreshed"
-
-# ─── KDE Color Scheme ───────────────────────────────────────────────────────
-section "Color Scheme"
-
-mkdir -p "$HOME/.local/share/color-schemes"
-cp "$SCRIPT_DIR/kde/colors/AetherDark.colors" "$HOME/.local/share/color-schemes/"
-ok "AetherDark color scheme installed"
-
-# Apply color scheme
-if command -v plasma-apply-colorscheme &>/dev/null; then
-    plasma-apply-colorscheme AetherDark 2>/dev/null || true
-    ok "Color scheme applied"
+if [[ "$DRY_RUN" -eq 1 ]]; then
+    info "[DRY-RUN] Would create timestamped configuration backup in ~/aether-backups/"
 else
-    # Fallback: set via kwriteconfig
-    kwriteconfig6 --file kdeglobals --group General --key ColorScheme "AetherDark" 2>/dev/null || true
-    ok "Color scheme set (will apply on restart)"
+    bash "${SCRIPT_DIR}/backup.sh"
 fi
 
-# ─── Fonts ───────────────────────────────────────────────────────────────────
-section "Fonts"
+# ─── Package Installation ───────────────────────────────────────────────────
+if [[ "$INSTALL_PACKAGES" -eq 1 ]]; then
+    section "Package Installation"
 
-KWRITE="kwriteconfig6"
-if ! command -v kwriteconfig6 &>/dev/null; then
-    KWRITE="kwriteconfig5"
-fi
+    OFFICIAL_PKGS_FILE="${SCRIPT_DIR}/packages/official-packages.txt"
+    if [[ -f "$OFFICIAL_PKGS_FILE" ]]; then
+        # Parse package list safely
+        PKGS_TO_INSTALL=()
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            # Strip comments and trim whitespace
+            pkg=$(echo "$line" | sed 's/#.*//' | xargs)
+            [[ -z "$pkg" ]] && continue
+            # Check if package is already installed
+            if ! pacman -Qq "$pkg" &>/dev/null; then
+                PKGS_TO_INSTALL+=("$pkg")
+            fi
+        done < "$OFFICIAL_PKGS_FILE"
 
-$KWRITE --file kdeglobals --group General --key font "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" 2>/dev/null || true
-$KWRITE --file kdeglobals --group General --key smallestReadableFont "Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" 2>/dev/null || true
-$KWRITE --file kdeglobals --group General --key toolBarFont "Inter,10,-1,5,500,0,0,0,0,0,0,0,0,0,0,1" 2>/dev/null || true
-$KWRITE --file kdeglobals --group General --key menuFont "Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" 2>/dev/null || true
-$KWRITE --file kdeglobals --group General --key fixed "JetBrainsMonoNL Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1" 2>/dev/null || true
-$KWRITE --file kdeglobals --group WM --key activeFont "Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1" 2>/dev/null || true
-ok "Fonts configured (Inter UI, JetBrains Mono terminal)"
-
-# ─── Icons ───────────────────────────────────────────────────────────────────
-section "Icons"
-
-$KWRITE --file kdeglobals --group Icons --key Theme "Papirus-Dark" 2>/dev/null || true
-ok "Icon theme set to Papirus-Dark"
-
-# ─── Cursor ──────────────────────────────────────────────────────────────────
-section "Cursor"
-
-# Check if Bibata cursor is available
-if [[ -d "/usr/share/icons/Bibata-Modern-Ice" ]] || [[ -d "$HOME/.local/share/icons/Bibata-Modern-Ice" ]]; then
-    $KWRITE --file kcminputrc --group Mouse --key cursorTheme "Bibata-Modern-Ice" 2>/dev/null || true
-    $KWRITE --file kcminputrc --group Mouse --key cursorSize 24 2>/dev/null || true
-    if command -v plasma-apply-cursortheme &>/dev/null; then
-        plasma-apply-cursortheme Bibata-Modern-Ice 2>/dev/null || true
-    fi
-    ok "Cursor set to Bibata-Modern-Ice (24px)"
-else
-    warn "Bibata-Modern-Ice cursor not found. Keeping current cursor."
-    info "Install with: yay -S bibata-cursor-theme-bin"
-fi
-
-# ─── KWin Effects ────────────────────────────────────────────────────────────
-section "KWin Effects"
-
-info "Configuring window effects..."
-
-# Blur
-$KWRITE --file kwinrc --group Plugins --key blurEnabled true 2>/dev/null || true
-$KWRITE --file kwinrc --group "Effect-blur" --key BlurStrength 7 2>/dev/null || true
-$KWRITE --file kwinrc --group "Effect-blur" --key NoiseStrength 1 2>/dev/null || true
-
-# Translucency
-$KWRITE --file kwinrc --group Plugins --key translucencyEnabled true 2>/dev/null || true
-
-# Animations
-$KWRITE --file kwinrc --group Plugins --key magiclampEnabled true 2>/dev/null || true
-$KWRITE --file kwinrc --group Plugins --key slideEnabled true 2>/dev/null || true
-$KWRITE --file kwinrc --group Plugins --key scaleEnabled true 2>/dev/null || true
-$KWRITE --file kwinrc --group Plugins --key wobblywindowsEnabled true 2>/dev/null || true
-$KWRITE --file kwinrc --group Plugins --key squashEnabled false 2>/dev/null || true
-
-# Compositing
-$KWRITE --file kwinrc --group Compositing --key AnimationSpeed 3 2>/dev/null || true
-$KWRITE --file kwinrc --group Compositing --key Backend OpenGL 2>/dev/null || true
-$KWRITE --file kwinrc --group Compositing --key GLCore true 2>/dev/null || true
-$KWRITE --file kwinrc --group Compositing --key Enabled true 2>/dev/null || true
-$KWRITE --file kwinrc --group Compositing --key WindowsBlockCompositing false 2>/dev/null || true
-
-# Virtual Desktops
-$KWRITE --file kwinrc --group Desktops --key Number 4 2>/dev/null || true
-$KWRITE --file kwinrc --group Desktops --key Rows 1 2>/dev/null || true
-
-# Window decorations
-$KWRITE --file kwinrc --group "org.kde.kdecoration2" --key ButtonsOnLeft "" 2>/dev/null || true
-$KWRITE --file kwinrc --group "org.kde.kdecoration2" --key ButtonsOnRight "IAX" 2>/dev/null || true
-$KWRITE --file kwinrc --group "org.kde.kdecoration2" --key library "org.kde.breeze" 2>/dev/null || true
-
-# Tab switching layout
-$KWRITE --file kwinrc --group TabBox --key LayoutName "thumbnail_grid" 2>/dev/null || true
-
-# Apply KWin changes
-if command -v qdbus6 &>/dev/null; then
-    qdbus6 org.kde.KWin /KWin reconfigure 2>/dev/null || true
-elif command -v qdbus &>/dev/null; then
-    qdbus org.kde.KWin /KWin reconfigure 2>/dev/null || true
-fi
-ok "KWin effects configured (blur, translucency, animations, 4 virtual desktops)"
-
-# ─── Panel ───────────────────────────────────────────────────────────────────
-section "Panel"
-
-if ask_yes "Create the Aether top panel? (This will replace any existing panel)"; then
-    bash "$SCRIPT_DIR/panel/setup.sh"
-else
-    warn "Skipping panel setup"
-fi
-
-# ─── Dock ────────────────────────────────────────────────────────────────────
-section "Dock"
-
-if ask_yes "Configure Latte Dock (bottom dock)?"; then
-    bash "$SCRIPT_DIR/dock/setup.sh"
-else
-    warn "Skipping dock setup"
-fi
-
-# ─── Terminal ────────────────────────────────────────────────────────────────
-section "Terminal (Konsole)"
-
-mkdir -p "$HOME/.local/share/konsole"
-cp "$SCRIPT_DIR/terminal/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/"
-cp "$SCRIPT_DIR/terminal/konsole/Aether.profile" "$HOME/.local/share/konsole/"
-
-# Set Aether as default Konsole profile
-$KWRITE --file konsolerc --group "Desktop Entry" --key DefaultProfile "Aether.profile" 2>/dev/null || true
-ok "Konsole Aether profile + color scheme installed"
-
-# ─── Fastfetch ───────────────────────────────────────────────────────────────
-section "Fastfetch"
-
-mkdir -p "$HOME/.config/fastfetch"
-cp "$SCRIPT_DIR/shell/fastfetch/config.jsonc" "$HOME/.config/fastfetch/"
-ok "Fastfetch configuration installed"
-
-# ─── Shell (Zsh Additions) ──────────────────────────────────────────────────
-section "Shell Configuration"
-
-AETHER_SOURCE_LINE="source ~/My-ArchScripts/shell/zsh/aether.zsh"
-
-if [[ -f "$HOME/.zshrc" ]]; then
-    if ! grep -qF "$AETHER_SOURCE_LINE" "$HOME/.zshrc"; then
-        if ask_yes "Add Aether shell additions to your .zshrc? (non-destructive, adds one source line)"; then
-            echo "" >> "$HOME/.zshrc"
-            echo "# Aether rice additions" >> "$HOME/.zshrc"
-            echo "$AETHER_SOURCE_LINE" >> "$HOME/.zshrc"
-            ok "Aether shell additions sourced in .zshrc"
+        if [[ ${#PKGS_TO_INSTALL[@]} -gt 0 ]]; then
+            info "Packages to install (${#PKGS_TO_INSTALL[@]}): ${PKGS_TO_INSTALL[*]}"
+            if ask_yes "Install missing official packages with sudo pacman?" "Y"; then
+                if [[ "$DRY_RUN" -eq 1 ]]; then
+                    info "[DRY-RUN] Would run: sudo pacman -S --needed --noconfirm ${PKGS_TO_INSTALL[*]}"
+                else
+                    sudo pacman -S --needed "${PKGS_TO_INSTALL[@]}" || {
+                        warn "Some packages failed to install. Continuing with setup..."
+                    }
+                fi
+            else
+                info "Skipped package installation."
+            fi
         else
-            warn "Skipping .zshrc modification"
-            info "You can add manually: $AETHER_SOURCE_LINE"
+            ok "All required official packages are already installed."
+        fi
+    fi
+
+    # Refresh font cache
+    if [[ "$DRY_RUN" -eq 0 ]] && command -v fc-cache &>/dev/null; then
+        info "Refreshing font cache..."
+        fc-cache -f 2>/dev/null || true
+    fi
+fi
+
+# ─── Apply Color Scheme ─────────────────────────────────────────────────────
+if [[ "$INSTALL_COLORS" -eq 1 ]]; then
+    section "Applying Color Scheme"
+    safe_copy "${SCRIPT_DIR}/kde/colors/AetherDark.colors" "$HOME/.local/share/color-schemes/AetherDark.colors"
+    if command -v plasma-apply-colorscheme &>/dev/null; then
+        run_cmd plasma-apply-colorscheme AetherDark 2>/dev/null || true
+        ok "AetherDark color scheme applied"
+    else
+        run_cmd $KWRITE --file kdeglobals --group General --key ColorScheme "AetherDark"
+        ok "Color scheme registered in kdeglobals"
+    fi
+fi
+
+# ─── Apply Typography ───────────────────────────────────────────────────────
+if [[ "$INSTALL_FONTS" -eq 1 ]]; then
+    section "Applying Typography"
+    bash "${SCRIPT_DIR}/fonts/install.sh"
+fi
+
+# ─── Apply Icon Theme ───────────────────────────────────────────────────────
+if [[ "$INSTALL_ICONS" -eq 1 ]]; then
+    section "Applying Icon Theme"
+    if [[ -d "/usr/share/icons/Papirus-Dark" || -d "$HOME/.local/share/icons/Papirus-Dark" ]]; then
+        run_cmd $KWRITE --file kdeglobals --group Icons --key Theme "Papirus-Dark"
+        ok "Icon theme set to Papirus-Dark"
+    else
+        warn "Papirus-Dark icon theme not detected. Keeping current icon theme."
+        info "Install with: sudo pacman -S --needed papirus-icon-theme"
+    fi
+fi
+
+# ─── Configure KWin Effects ─────────────────────────────────────────────────
+if [[ "$INSTALL_KWIN" -eq 1 ]]; then
+    section "Configuring KWin Window Manager Effects"
+    info "Applying blur, animations, and virtual desktops..."
+
+    # Compositing & Performance
+    run_cmd $KWRITE --file kwinrc --group Compositing --key AnimationSpeed 3
+    run_cmd $KWRITE --file kwinrc --group Compositing --key Backend OpenGL
+    run_cmd $KWRITE --file kwinrc --group Compositing --key GLCore true
+    run_cmd $KWRITE --file kwinrc --group Compositing --key Enabled true
+
+    # Blur
+    run_cmd $KWRITE --file kwinrc --group Plugins --key blurEnabled true
+    run_cmd $KWRITE --file kwinrc --group "Effect-blur" --key BlurStrength 7
+    run_cmd $KWRITE --file kwinrc --group "Effect-blur" --key NoiseStrength 1
+
+    # Translucency
+    run_cmd $KWRITE --file kwinrc --group Plugins --key translucencyEnabled true
+
+    # Animations
+    run_cmd $KWRITE --file kwinrc --group Plugins --key magiclampEnabled true
+    run_cmd $KWRITE --file kwinrc --group Plugins --key slideEnabled true
+    run_cmd $KWRITE --file kwinrc --group Plugins --key scaleEnabled true
+    run_cmd $KWRITE --file kwinrc --group Plugins --key wobblywindowsEnabled true
+
+    # Virtual Desktops (4 workspaces)
+    run_cmd $KWRITE --file kwinrc --group Desktops --key Number 4
+    run_cmd $KWRITE --file kwinrc --group Desktops --key Rows 1
+
+    # Window titlebar buttons
+    run_cmd $KWRITE --file kwinrc --group "org.kde.kdecoration2" --key ButtonsOnLeft ""
+    run_cmd $KWRITE --file kwinrc --group "org.kde.kdecoration2" --key ButtonsOnRight "IAX"
+
+    # Tab switching layout
+    run_cmd $KWRITE --file kwinrc --group TabBox --key LayoutName "thumbnail_grid"
+
+    # Reconfigure KWin
+    if [[ -n "$QDBUS" ]]; then
+        run_cmd $QDBUS org.kde.KWin /KWin reconfigure 2>/dev/null || true
+    fi
+    ok "KWin effects successfully configured"
+fi
+
+# ─── Top Panel ──────────────────────────────────────────────────────────────
+if [[ "$INSTALL_PANEL" -eq 1 ]]; then
+    bash "${SCRIPT_DIR}/panel/setup.sh"
+fi
+
+# ─── Bottom Dock ────────────────────────────────────────────────────────────
+if [[ "$INSTALL_DOCK" -eq 1 ]]; then
+    bash "${SCRIPT_DIR}/dock/setup.sh"
+fi
+
+# ─── Terminal (Konsole) ─────────────────────────────────────────────────────
+if [[ "$INSTALL_TERMINAL" -eq 1 ]]; then
+    section "Terminal Configuration (Konsole)"
+    safe_copy "${SCRIPT_DIR}/terminal/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/AetherDark.colorscheme"
+    safe_copy "${SCRIPT_DIR}/terminal/konsole/Aether.profile" "$HOME/.local/share/konsole/Aether.profile"
+    run_cmd $KWRITE --file konsolerc --group "Desktop Entry" --key DefaultProfile "Aether.profile"
+    ok "Konsole Aether profile & colorscheme installed as default"
+fi
+
+# ─── Fastfetch ──────────────────────────────────────────────────────────────
+if [[ "$INSTALL_FASTFETCH" -eq 1 ]]; then
+    section "Fastfetch Configuration"
+    safe_copy "${SCRIPT_DIR}/shell/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+    ok "Fastfetch configuration installed"
+fi
+
+# ─── Shell Integration ──────────────────────────────────────────────────────
+if [[ "$INSTALL_SHELL" -eq 1 ]]; then
+    section "Shell Integration"
+    AETHER_ZSH="${SCRIPT_DIR}/shell/zsh/aether.zsh"
+    SOURCE_LINE="source \"${AETHER_ZSH}\""
+
+    if [[ -f "$HOME/.zshrc" ]]; then
+        if ! grep -q "aether.zsh" "$HOME/.zshrc"; then
+            if ask_yes "Add Aether shell additions to ~/.zshrc? (non-destructive)" "Y"; then
+                if [[ "$DRY_RUN" -eq 1 ]]; then
+                    info "[DRY-RUN] Would append to ~/.zshrc: $SOURCE_LINE"
+                else
+                    echo "" >> "$HOME/.zshrc"
+                    echo "# Aether rice additions" >> "$HOME/.zshrc"
+                    echo "$SOURCE_LINE" >> "$HOME/.zshrc"
+                    ok "Added Aether aliases to ~/.zshrc"
+                fi
+            else
+                info "Skipped ~/.zshrc modification"
+            fi
+        else
+            ok "Aether additions already present in ~/.zshrc"
         fi
     else
-        ok "Aether shell additions already present in .zshrc"
+        info "~/.zshrc not found. Skipping shell additions."
     fi
-else
-    warn ".zshrc not found. Skipping shell configuration."
 fi
 
-# ─── GTK Configuration ──────────────────────────────────────────────────────
-section "GTK Consistency"
-
-if [[ -d "$HOME/.config/gtk-3.0" ]]; then
-    cp "$SCRIPT_DIR/gtk/settings/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
-    ok "GTK3 settings updated"
+# ─── GTK Dark Consistency & Kvantum ─────────────────────────────────────────
+if [[ "$INSTALL_GTK" -eq 1 ]]; then
+    section "GTK Consistency & Kvantum"
+    if [[ -d "$HOME/.config/gtk-3.0" ]]; then
+        safe_copy "${SCRIPT_DIR}/gtk/settings/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
+        ok "Updated GTK3 settings"
+    fi
+    if [[ -d "$HOME/.config/gtk-4.0" ]]; then
+        safe_copy "${SCRIPT_DIR}/gtk/settings/gtk4-settings.ini" "$HOME/.config/gtk-4.0/settings.ini"
+        ok "Updated GTK4 settings"
+    fi
+    if [[ -f "${SCRIPT_DIR}/config/kvantum/kvantum.kvconfig" ]]; then
+        safe_copy "${SCRIPT_DIR}/config/kvantum/kvantum.kvconfig" "$HOME/.config/Kvantum/kvantum.kvconfig"
+        ok "Configured Kvantum theme (KvDark)"
+    fi
 fi
 
-if [[ -d "$HOME/.config/gtk-4.0" ]]; then
-    cp "$SCRIPT_DIR/gtk/settings/gtk4-settings.ini" "$HOME/.config/gtk-4.0/settings.ini"
-    ok "GTK4 settings updated"
+# ─── SDDM Login Theme (Optional, Root) ──────────────────────────────────────
+if [[ "$INSTALL_SDDM" -eq 1 ]]; then
+    section "SDDM Login Theme (Root Action)"
+    if ask_yes "Install the Aether SDDM theme now? (requires sudo)" "Y"; then
+        if [[ "$DRY_RUN" -eq 1 ]]; then
+            info "[DRY-RUN] Would execute: sudo bash sddm/install.sh"
+        else
+            sudo bash "${SCRIPT_DIR}/sddm/install.sh"
+        fi
+    else
+        info "Skipping SDDM installation. Install later with: sudo bash sddm/install.sh"
+    fi
 fi
 
-# Ensure dark mode preference
-$KWRITE --file kdeglobals --group General --key ColorScheme "AetherDark" 2>/dev/null || true
-$KWRITE --file kdeglobals --group KDE --key contrast 4 2>/dev/null || true
-ok "GTK/Qt dark mode consistency configured"
-
-# ─── SDDM (Optional, Root) ──────────────────────────────────────────────────
-section "SDDM Theme (Optional)"
-
-echo -e "${YELLOW}The SDDM theme requires root privileges.${NC}"
-echo "It modifies /usr/share/sddm/themes/ and /etc/sddm.conf"
-echo ""
-
-if ask_yes "Install the Aether SDDM theme now?"; then
-    sudo bash "$SCRIPT_DIR/sddm/install.sh"
-else
-    info "Skipping SDDM. Install later with: sudo bash sddm/install.sh"
-fi
-
-# ─── Summary ────────────────────────────────────────────────────────────────
+# ─── Summary & Next Steps ───────────────────────────────────────────────────
 section "Installation Complete"
 
-echo -e "${GREEN}${BOLD}Aether has been installed!${NC}"
+echo -e "${GREEN}${BOLD}Aether desktop installation finished successfully!${NC}"
 echo ""
-echo "  ✅ Color scheme:    AetherDark"
-echo "  ✅ Fonts:           Inter (UI) + JetBrains Mono NL Nerd (terminal)"
-echo "  ✅ Icons:           Papirus-Dark"
-echo "  ✅ KWin effects:    Blur, translucency, Magic Lamp, 4 desktops"
-echo "  ✅ Konsole:         Aether profile + color scheme"
-echo "  ✅ Fastfetch:       Custom configuration"
-echo "  ✅ GTK:             Dark mode consistency"
+echo "Applied Components Summary:"
+[[ "$INSTALL_COLORS" -eq 1 ]]    && echo "  ✓ Color scheme:    AetherDark"
+[[ "$INSTALL_FONTS" -eq 1 ]]     && echo "  ✓ Typography:      Inter UI + JetBrains Mono monospace"
+[[ "$INSTALL_ICONS" -eq 1 ]]     && echo "  ✓ Icon Theme:      Papirus-Dark"
+[[ "$INSTALL_KWIN" -eq 1 ]]      && echo "  ✓ Window Effects:  Blur, magic lamp, 4 virtual desktops"
+[[ "$INSTALL_PANEL" -eq 1 ]]     && echo "  ✓ Top Panel:       Kickoff, tray, universal digital clock"
+[[ "$INSTALL_DOCK" -eq 1 ]]      && echo "  ✓ Bottom Dock:     Centered, floating with dodge-windows"
+[[ "$INSTALL_TERMINAL" -eq 1 ]]  && echo "  ✓ Terminal:        Konsole Aether profile + colors"
+[[ "$INSTALL_FASTFETCH" -eq 1 ]] && echo "  ✓ System Info:     Custom fastfetch layout"
 echo ""
-echo -e "${YELLOW}Recommended next steps:${NC}"
-echo ""
-echo "  1. Log out and back in for all changes to take effect"
-echo "  2. Place wallpapers in wallpapers/{desktop,lockscreen,sddm}/"
-echo "  3. Fine-tune Latte Dock: right-click dock → Edit Dock"
-echo "  4. Configure the cursor in System Settings if Bibata wasn't installed"
-echo ""
-echo -e "${DIM}Backup location: ~/aether-backups/latest${NC}"
-echo -e "${DIM}Restore with: bash restore.sh${NC}"
+echo -e "${YELLOW}Recommended Next Steps:${NC}"
+echo "  1. Log out and back into your session for all fonts and settings to take full effect."
+echo "  2. Set desktop wallpaper: bash scripts/theme/set-wallpaper.sh wallpapers/desktop/default.jpg"
+echo "  3. To uninstall or revert at any time: bash uninstall.sh"
+echo "  4. Your configuration backups are safely stored in: ~/aether-backups/latest"
 echo ""

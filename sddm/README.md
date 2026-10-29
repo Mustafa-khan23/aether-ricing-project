@@ -1,49 +1,46 @@
-# SDDM Theme
+# Aether Ricing Project — SDDM Theme
 
-The Aether SDDM theme provides a matching login experience.
+The Aether SDDM theme provides a matching deep-space login experience with subtle blur, clean typography, and the Aether color palette.
 
-## ⚠️ Requires Root
+---
 
-SDDM themes are system-wide and require `sudo` to install.
+## ⚠️ System-Level Notice & Requirements
+
+SDDM is the system display manager. Theme installation modifies system directories and requires root privileges (`sudo`).
+
+Installation uses the **safe drop-in method** recommended by modern SDDM:
+- Theme files are placed in `/usr/share/sddm/themes/aether/`
+- Configuration is activated via `/etc/sddm.conf.d/10-aether-theme.conf`
+- **Your existing `/etc/sddm.conf` and other drop-in configs are NEVER overwritten or deleted.**
+
+---
+
+## Installation
 
 ```bash
 sudo bash sddm/install.sh
 ```
 
-## Features
+## Preview Without Logging Out
 
-- Clock display (HH:MM + day/date)
-- User selector (dropdown)
-- Password field with focus animation
-- Session selector (Wayland / X11)
-- Power buttons: Suspend, Restart, Shutdown
-- Dark overlay on wallpaper for readability
-- Aether color palette throughout
-- Inter font family
-
-## Files
-
-| File | Purpose |
-|---|---|
-| `theme/aether/Main.qml` | Main QML layout |
-| `theme/aether/theme.conf` | Color/layout configuration |
-| `theme/aether/metadata.desktop` | Theme metadata |
-| `theme/aether/background.jpg` | Login wallpaper (added during install) |
-| `install.sh` | Root installer with backup |
-
-## Wallpaper
-
-Place your SDDM wallpaper in `wallpapers/sddm/` before running `install.sh`.
-It will be copied to the theme directory automatically.
-
-## Revert
-
-The installer backs up existing SDDM config. To revert:
 ```bash
-# Check backup files
-ls /etc/sddm.conf.aether-backup.*
+# For modern SDDM (Qt6):
+sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/aether
 
-# Restore
-sudo cp /etc/sddm.conf.aether-backup.TIMESTAMP /etc/sddm.conf
-sudo rm /etc/sddm.conf.d/aether-theme.conf
+# For legacy SDDM (Qt5):
+sddm-greeter --test-mode --theme /usr/share/sddm/themes/aether
+```
+
+## Reverting / Uninstallation
+
+To restore your previous SDDM theme, simply remove the drop-in override:
+
+```bash
+sudo rm /etc/sddm.conf.d/10-aether-theme.conf
+```
+
+To remove the theme files as well:
+
+```bash
+sudo rm -rf /usr/share/sddm/themes/aether
 ```

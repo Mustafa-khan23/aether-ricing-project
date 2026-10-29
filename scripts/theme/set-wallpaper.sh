@@ -1,44 +1,63 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Aether — Set Wallpaper Utility
+# Aether Ricing Project — Set Desktop Wallpaper Utility
+# Copyright (c) 2026 Mustafa Khan
 # =============================================================================
-# Usage: bash scripts/theme/set-wallpaper.sh <path-to-image>
-# Sets the desktop wallpaper via Plasma DBus API
+# Sets the KDE Plasma desktop wallpaper safely via the Plasma Scripting API.
+#
+# Usage:
+#   bash scripts/theme/set-wallpaper.sh <path-to-image>
 # =============================================================================
 
-set -euo pipefail
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
+
+# Source shared library
+# shellcheck source=../lib/common.sh
+if [[ -f "${PROJECT_DIR}/scripts/lib/common.sh" ]]; then
+    source "${PROJECT_DIR}/scripts/lib/common.sh"
+fi
 
 if [[ $# -lt 1 ]]; then
-    echo "Usage: $0 <path-to-wallpaper>"
-    echo "Example: $0 wallpapers/desktop/my-wallpaper.jpg"
+    err "Usage: $0 <path-to-wallpaper>"
+    info "Example: $0 wallpapers/desktop/default.jpg"
     exit 1
 fi
 
-WALLPAPER="$(realpath "$1")"
+WALLPAPER="$(realpath "$1" 2>/dev/null || echo "$1")"
 
 if [[ ! -f "$WALLPAPER" ]]; then
-    echo "Error: File not found: $WALLPAPER"
+    err "Wallpaper file not found: $WALLPAPER"
     exit 1
 fi
 
-echo "Setting wallpaper to: $WALLPAPER"
+info "Setting desktop wallpaper: $(basename "$WALLPAPER")"
 
-# Use Plasma scripting API
-QDBUS="qdbus"
-command -v qdbus6 &>/dev/null && QDBUS="qdbus6"
+QDBUS="$(get_qdbus)"
+if [[ -z "$QDBUS" ]]; then
+    err "qdbus tool not found. Set wallpaper manually in System Settings -> Wallpaper."
+    exit 1
+fi
 
-SCRIPT="
+WP_SCRIPT=$(cat <<EOF
 var allDesktops = desktops();
 for (var i = 0; i < allDesktops.length; i++) {
     var d = allDesktops[i];
-    d.wallpaperPlugin = 'org.kde.image';
-    d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];
-    d.writeConfig('Image', 'file://$WALLPAPER');
+    d.wallpaperPlugin = "org.kde.image";
+    d.currentConfigGroup = ["Wallpaper", "org.kde.image", "General"];
+    d.writeConfig("Image", "file://${WALLPAPER}");
 }
-"
+print("WALLPAPER_SUCCESS");
+EOF
+)
 
-$QDBUS org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$SCRIPT" 2>/dev/null && {
-    echo "✓ Wallpaper set successfully"
-} || {
-    echo "⚠ Failed to set wallpaper via DBus. Set manually in System Settings → Wallpaper"
-}
+RESULT=$($QDBUS org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$WP_SCRIPT" 2>/dev/null || echo "FAILED")
+
+if [[ "$RESULT" == *"WALLPAPER_SUCCESS"* ]]; then
+    ok "Wallpaper applied across all virtual desktops!"
+else
+    warn "Direct DBus evaluation returned: $RESULT"
+    info "You can configure this wallpaper via KDE System Settings -> Wallpaper."
+fi

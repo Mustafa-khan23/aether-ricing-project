@@ -1,119 +1,95 @@
-# Aether — Architecture
+# Aether Ricing Project — Architecture & System Design
 
-## Project Philosophy
+## Philosophy & Core Principles
 
-Aether is a **dotfiles project**, not a collection of random scripts. Every file has a purpose, and the entire system follows a single [design specification](theme-spec.md).
+**Aether Ricing Project** (created by **Mustafa Khan**) is designed as an engineered desktop dotfiles system, following strict software engineering principles:
 
-### Core Principles
+1. **Non-Destructive by Default**: Never replace configuration files without an immediate, timestamped backup.
+2. **User-Level First**: Only optional SDDM customization requires `sudo`. Everything else lives strictly inside the user's `$HOME`.
+3. **Modularity & Independence**: Every component (colors, typography, panels, docks, terminal, shell) can be applied or reverted individually.
+4. **Idempotence**: Running `install.sh` or `update.sh` multiple times produces a clean, consistent state without duplicating panels, widgets, or config entries.
+5. **Zero AUR Reliance for Core Rice**: The primary rice experience uses KDE Plasma 6's native floating panels and official Arch Linux packages. Unmaintained packages are never mandatory.
 
-1. **Non-destructive** — Backup before modifying, additive where possible
-2. **User-level first** — Only SDDM requires root
-3. **Modular** — Each component can be installed/removed independently
-4. **Reproducible** — `install.sh` on a fresh Arch + KDE gives the same result
-5. **Reversible** — `uninstall.sh` + `restore.sh` return to pre-Aether state
+---
 
 ## Component Architecture
 
 ```mermaid
 graph TD
-    A[install.sh] --> B[Backup]
-    A --> C[Packages]
-    A --> D[KDE Config]
-    A --> E[Panel]
-    A --> F[Dock]
-    A --> G[Terminal]
-    A --> H[Shell]
-    A --> I[GTK]
-    A --> J[SDDM ⚠️ root]
+    A[install.sh] --> B[backup.sh]
+    A --> C[Package Manager - pacman]
+    A --> D[KDE Styling]
+    A --> E[Top Panel - panel/setup.sh]
+    A --> F[Bottom Dock - dock/setup.sh]
+    A --> G[Terminal - Konsole]
+    A --> H[Shell - Zsh & Fastfetch]
+    A --> I[GTK Consistency & Kvantum]
+    A --> J[SDDM Theme - Optional Root]
 
-    D --> D1[Colors - AetherDark]
-    D --> D2[Fonts - Inter + JBMono]
-    D --> D3[Icons - Papirus-Dark]
-    D --> D4[Cursor - Bibata]
-    D --> D5[KWin Effects]
+    D --> D1[AetherDark Color Scheme]
+    D --> D2[Inter UI & JetBrains Mono]
+    D --> D3[Papirus-Dark Icons]
+    D --> D4[KWin Blur & Effects]
 
-    E --> E1[Top Panel via Plasma Script]
-    F --> F1[Latte Dock NG - Bottom]
+    E --> E1[Plasma Scripting API]
+    E --> E2[Universal Digital Clock]
 
-    G --> G1[Konsole Profile]
-    G --> G2[Konsole Colors]
+    F --> F1[Native Plasma 6 Floating Dock - Default]
+    F --> F2[Latte Dock Layout - Optional]
 
-    H --> H1[zsh additions - sourced]
-    H --> H2[fastfetch config]
+    J --> J1[Drop-in /etc/sddm.conf.d/10-aether-theme.conf]
 ```
 
-## File Ownership
+---
 
-### User-level files (~/)
+## File Ownership & Placement
 
-| File | Installed To | Component |
+### User-Level Files (`~/.local/share/` and `~/.config/`)
+
+| File | Destination | Purpose |
 |---|---|---|
-| `AetherDark.colors` | `~/.local/share/color-schemes/` | Color scheme |
-| `Aether.profile` | `~/.local/share/konsole/` | Konsole profile |
-| `AetherDark.colorscheme` | `~/.local/share/konsole/` | Konsole colors |
-| `config.jsonc` | `~/.config/fastfetch/` | Fastfetch |
-| `aether.zsh` | Sourced from `~/.zshrc` | Shell additions |
-| `settings.ini` | `~/.config/gtk-{3,4}.0/` | GTK settings |
+| `AetherDark.colors` | `~/.local/share/color-schemes/` | System color scheme |
+| `Aether.profile` | `~/.local/share/konsole/` | Konsole terminal profile |
+| `AetherDark.colorscheme` | `~/.local/share/konsole/` | Konsole terminal palette |
+| `config.jsonc` | `~/.config/fastfetch/` | Fastfetch system summary layout |
+| `aether.zsh` | Sourced into `~/.zshrc` | Dynamic aliases and desktop helpers |
+| `gtk3-settings.ini` | `~/.config/gtk-3.0/settings.ini` | GTK3 appearance consistency |
+| `gtk4-settings.ini` | `~/.config/gtk-4.0/settings.ini` | GTK4 appearance consistency |
+| `kvantum.kvconfig` | `~/.config/Kvantum/` | Kvantum Qt theme engine setting |
 
-### Modified via kwriteconfig6
+### Configuration Modified via `kwriteconfig6`
 
-| Config File | Settings Modified |
+| Config File | Keys Modified |
 |---|---|
-| `~/.config/kdeglobals` | ColorScheme, fonts, icons |
-| `~/.config/kwinrc` | Effects, blur, desktops, decorations |
-| `~/.config/kcminputrc` | Cursor theme/size |
-| `~/.config/konsolerc` | Default profile |
+| `~/.config/kdeglobals` | `ColorScheme`, `font`, `smallestReadableFont`, `toolBarFont`, `menuFont`, `fixed`, `activeFont`, `Icons.Theme` |
+| `~/.config/kwinrc` | `Plugins` (blur, magic lamp, translucency), `Compositing`, `Desktops` (4 workspaces) |
+| `~/.config/kcminputrc` | `Mouse.cursorTheme` |
+| `~/.config/konsolerc` | `Desktop Entry.DefaultProfile` |
 
-### Root-level files (SDDM only)
+### System-Level Files (SDDM Only, Requires `sudo`)
 
-| File | Location | Purpose |
+| File | Destination | Purpose |
 |---|---|---|
-| `Main.qml` | `/usr/share/sddm/themes/aether/` | Login screen UI |
-| `theme.conf` | `/usr/share/sddm/themes/aether/` | Theme config |
-| `metadata.desktop` | `/usr/share/sddm/themes/aether/` | Theme metadata |
-| `aether-theme.conf` | `/etc/sddm.conf.d/` | Active theme setting |
+| `theme/aether/*` | `/usr/share/sddm/themes/aether/` | Self-contained QML login theme |
+| `10-aether-theme.conf` | `/etc/sddm.conf.d/` | Clean drop-in activation (does NOT touch `/etc/sddm.conf`) |
 
-## Backup System
+---
+
+## Backup Architecture
+
+Backups are stored in a dedicated, uninstaller-safe location:
 
 ```
 ~/aether-backups/
-├── 20240925_233000/     # Timestamped backup
-│   ├── kde/             # All KDE config files
-│   ├── latte/           # Latte Dock config
-│   ├── gtk/             # GTK3/4 settings
-│   ├── shell/           # .zshrc, .p10k.zsh
-│   ├── terminal/        # Konsole profiles
-│   ├── fastfetch/       # Fastfetch config
-│   ├── sddm/           # SDDM config (user-readable)
-│   └── kvantum/         # Kvantum config
-├── 20240926_120000/     # Another backup
-└── latest -> 20240926_120000/  # Symlink to latest
+├── 20261030_010000/           # Timestamped backup directory
+│   ├── manifest.txt          # Recorded metadata and file list
+│   ├── kde/                  # KDE configuration files & applets
+│   ├── dock/                 # Dock layouts & autostart files
+│   ├── gtk/                  # GTK 3 & GTK 4 settings
+│   ├── shell/                # .zshrc and .p10k.zsh
+│   ├── terminal/             # Konsole profiles
+│   ├── fastfetch/            # Fastfetch configs
+│   ├── kvantum/              # Kvantum settings
+│   └── sddm/                 # SDDM configs (where readable)
+└── latest -> 20261030_010000/ # Atomic symlink to most recent backup
 ```
-
-## Script Flow
-
-### install.sh
-1. Pre-flight checks (Arch? KDE? AUR helper?)
-2. Show plan, ask for confirmation
-3. Create backup via `backup.sh`
-4. Install packages (pacman + AUR)
-5. Apply color scheme
-6. Set fonts, icons, cursor
-7. Configure KWin effects
-8. Create panel (interactive)
-9. Configure dock (interactive)
-10. Install Konsole theme
-11. Install fastfetch config
-12. Add shell source line (interactive)
-13. Update GTK settings
-14. Install SDDM (interactive, root)
-15. Show summary
-
-### uninstall.sh
-1. Remove AetherDark color scheme file
-2. Remove Konsole Aether files
-3. Remove fastfetch config
-4. Remove zshrc source line
-5. Remove dock autostart
-6. Offer backup restoration
-7. Offer SDDM removal (root)

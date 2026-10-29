@@ -1,50 +1,43 @@
-# Panel Configuration
+# Aether Ricing Project — Panel Configuration
 
-The Aether panel is a **top panel** designed for a clean, information-dense layout.
+The Aether top panel provides a minimal, information-dense status bar matching the deep space aesthetic of the rice.
+
+---
 
 ## Layout
 
 ```
-[🏛 Arch Launcher] [Window Title] ——————— [Workspace Pager] [System Tray] [Clock]
+[🏛 Arch Launcher] [Window Title] —————————————— [Workspace Pager] [System Tray] [Clock]
 ```
 
-## Specifications
+## Widgets (Left to Right)
 
-| Property | Value |
-|---|---|
-| Position | Top |
-| Height | 32px |
-| Visibility | Always visible |
-| Alignment | Fill (full width) |
-| Opacity | 75% with blur |
+1. **Application Launcher (Kickoff)** — Clean Arch Linux branding
+2. **Window Title** — Displays the active window title (optional; requires `kdeplasma-addons`)
+3. **Panel Spacer** — Expands flexibly to push controls to the right
+4. **Virtual Desktop Pager** — Roman numerals (I, II, III, IV) for workspaces
+5. **System Tray** — Network, Volume, Bluetooth, Battery, and Notifications
+6. **Universal Digital Clock** — Clean 24h/12h digital time + short date according to system locale
 
-## Widgets (left to right)
+---
 
-1. **Application Launcher** (Kickoff) — Arch Linux icon
-2. **Window Title** — Shows the active window name (optional widget)
-3. **Panel Spacer** — Pushes remaining widgets right
-4. **Virtual Desktop Pager** — Shows workspace numbers (I–IV)
-5. **System Tray** — Network, Bluetooth, Audio, Battery, Notifications
-6. **Digital Clock** — 24h format, short date
+## Safety Architecture
 
-## How to Modify
+- **Automatic Pre-Run Backup**: Every execution automatically backs up `~/.config/plasma-org.kde.plasma.desktop-appletsrc` before modifying panel layouts.
+- **Confirmation Guard**: Detects existing panels and asks before replacing.
+- **Recovery Fallback**: If script evaluation fails, instructions and automatic commands are provided to restore the backup or load KDE Plasma's default panel template (`loadTemplate("org.kde.plasma.desktop.defaultPanel")`).
+- **Locale Neutrality**: Pure universal digital clock formatting with zero hardcoded locations, prayer times, or external schedule dependencies.
 
-### Change panel height
-Edit `setup.sh` → change `topPanel.height = 32;`
+---
 
-### Add widgets
-Add `topPanel.addWidget("org.kde.plasma.WIDGET_NAME");` in the script
+## Usage
 
-### Change position
-Edit `topPanel.location = "top";` → options: `"top"`, `"bottom"`, `"left"`, `"right"`
-
-### Re-apply panel
 ```bash
+# Apply top panel layout safely
 bash panel/setup.sh
 ```
 
-## Important Notes
+## How to Customize
 
-- The panel is **separate** from the dock (Latte handles the dock)
-- Panel uses Plasma's built-in scripting API (no external dependencies)
-- The Arch logo icon requires `archlinux-logo` to be available in your icon theme (Papirus includes it)
+- **Height**: Change `panel.height = 32;` in `panel/setup.sh` or edit directly in Plasma's edit mode.
+- **Clock Format**: Configure via Right-click Clock → "Configure Digital Clock...".
