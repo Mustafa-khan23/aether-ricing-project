@@ -34,6 +34,11 @@ if [[ -z "$COMPONENT" ]]; then
     echo "  dock        - Stop and disable Latte Dock autostart"
     echo "  kwin        - Reset KWin window effects to defaults"
     echo "  konsole     - Remove Aether Konsole profile and colors"
+    echo "  kitty       - Remove Aether Kitty configuration and theme"
+    echo "  ghostty     - Remove Aether Ghostty configuration and theme"
+    echo "  alacritty   - Remove Aether Alacritty configuration and theme"
+    echo "  zsh         - Remove Aether block from ~/.zshrc and ~/.p10k.zsh"
+    echo "  tmux        - Remove Aether ~/.tmux.conf"
     echo "  fastfetch   - Remove Aether fastfetch configuration"
     echo "  gtk         - Reset GTK settings to Breeze defaults"
     echo ""
@@ -133,10 +138,65 @@ case "$COMPONENT" in
         ;;
 
     konsole)
-        info "Removing Aether Konsole profile and colorscheme..."
+        info "Removing Aether Konsole profile and colorschemes..."
         rm -f "$HOME/.local/share/konsole/AetherDark.colorscheme" 2>/dev/null || true
+        rm -f "$HOME/.local/share/konsole/AetherDarkBlur.colorscheme" 2>/dev/null || true
         rm -f "$HOME/.local/share/konsole/Aether.profile" 2>/dev/null || true
         ok "Aether Konsole files removed"
+        ;;
+
+    kitty)
+        info "Removing Aether Kitty configuration..."
+        rm -f "$HOME/.config/kitty/aether-theme.conf" 2>/dev/null || true
+        if [[ -f "$HOME/.config/kitty/kitty.conf" ]] && grep -q "Aether Ricing Project" "$HOME/.config/kitty/kitty.conf" 2>/dev/null; then
+            rm -f "$HOME/.config/kitty/kitty.conf"
+        fi
+        ok "Aether Kitty files removed"
+        ;;
+
+    ghostty)
+        info "Removing Aether Ghostty configuration..."
+        rm -f "$HOME/.config/ghostty/themes/aether" 2>/dev/null || true
+        if [[ -f "$HOME/.config/ghostty/config" ]] && grep -q "Aether Ricing Project" "$HOME/.config/ghostty/config" 2>/dev/null; then
+            rm -f "$HOME/.config/ghostty/config"
+        fi
+        ok "Aether Ghostty files removed"
+        ;;
+
+    alacritty)
+        info "Removing Aether Alacritty configuration..."
+        rm -f "$HOME/.config/alacritty/aether.toml" 2>/dev/null || true
+        if [[ -f "$HOME/.config/alacritty/alacritty.toml" ]] && grep -q "Aether Ricing Project" "$HOME/.config/alacritty/alacritty.toml" 2>/dev/null; then
+            rm -f "$HOME/.config/alacritty/alacritty.toml"
+        fi
+        ok "Aether Alacritty files removed"
+        ;;
+
+    zsh)
+        info "Removing Aether Zsh configuration..."
+        rm -f "$HOME/.p10k.zsh" 2>/dev/null || true
+        if [[ -f "$HOME/.zshrc" ]]; then
+            if grep -q "# >>> Aether Shell Additions >>>" "$HOME/.zshrc"; then
+                TMP_FILE="$(mktemp)"
+                awk '
+                    /# >>> Aether Shell Additions >>>/ { skipping=1; next }
+                    /# <<< Aether Shell Additions <<</ { skipping=0; next }
+                    !skipping { print }
+                ' "$HOME/.zshrc" > "$TMP_FILE"
+                mv "$TMP_FILE" "$HOME/.zshrc"
+            fi
+            sed -i '/# Aether/d' "$HOME/.zshrc" 2>/dev/null || true
+            sed -i '/aether\.zsh/d' "$HOME/.zshrc" 2>/dev/null || true
+        fi
+        ok "Aether Zsh configurations removed"
+        ;;
+
+    tmux)
+        info "Removing Aether tmux configuration..."
+        if [[ -f "$HOME/.tmux.conf" ]] && grep -q "Aether Ricing Project" "$HOME/.tmux.conf" 2>/dev/null; then
+            rm -f "$HOME/.tmux.conf"
+        fi
+        ok "Aether tmux configuration removed"
         ;;
 
     fastfetch)

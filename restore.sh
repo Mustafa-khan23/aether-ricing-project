@@ -98,8 +98,8 @@ echo "Select restoration scope:"
 echo "  [1] Full restore (All backed up components)"
 echo "  [2] KDE Plasma & Panels only"
 echo "  [3] Dock configuration only"
-echo "  [4] Shell configuration (.zshrc, .p10k.zsh) only"
-echo "  [5] Terminal (Konsole) only"
+echo "  [4] Shell configuration (.zshrc, .p10k.zsh, tmux) only"
+echo "  [5] Terminal emulators (Konsole, Kitty, Ghostty, Alacritty) only"
 echo "  [6] GTK settings only"
 echo "  [7] Kvantum only"
 echo "  [8] Cancel"
@@ -164,6 +164,8 @@ restore_shell() {
         [[ -f "${RESTORE_PATH}/shell/.zshrc" ]] && safe_copy "${RESTORE_PATH}/shell/.zshrc" "$HOME/.zshrc"
         [[ -f "${RESTORE_PATH}/shell/p10k.zsh" ]] && safe_copy "${RESTORE_PATH}/shell/p10k.zsh" "$HOME/.p10k.zsh"
         [[ -f "${RESTORE_PATH}/shell/.p10k.zsh" ]] && safe_copy "${RESTORE_PATH}/shell/.p10k.zsh" "$HOME/.p10k.zsh"
+        [[ -f "${RESTORE_PATH}/shell/tmux.conf" ]] && safe_copy "${RESTORE_PATH}/shell/tmux.conf" "$HOME/.tmux.conf"
+        [[ -f "${RESTORE_PATH}/shell/.tmux.conf" ]] && safe_copy "${RESTORE_PATH}/shell/.tmux.conf" "$HOME/.tmux.conf"
         ok "Shell configuration restored"
     fi
 }
@@ -171,12 +173,29 @@ restore_shell() {
 restore_terminal() {
     if [[ -d "${RESTORE_PATH}/terminal" ]]; then
         info "Restoring terminal configurations..."
+        # Konsole
         [[ -f "${RESTORE_PATH}/terminal/konsolerc" ]] && safe_copy "${RESTORE_PATH}/terminal/konsolerc" "$HOME/.config/konsolerc"
+        [[ -f "${RESTORE_PATH}/terminal/konsole/konsolerc" ]] && safe_copy "${RESTORE_PATH}/terminal/konsole/konsolerc" "$HOME/.config/konsolerc"
         if [[ -d "${RESTORE_PATH}/terminal/konsole" ]]; then
             mkdir -p "$HOME/.local/share/konsole"
             safe_copy "${RESTORE_PATH}/terminal/konsole/." "$HOME/.local/share/konsole/"
         fi
-        ok "Terminal configuration restored"
+        # Kitty
+        if [[ -d "${RESTORE_PATH}/terminal/kitty" ]]; then
+            mkdir -p "$HOME/.config/kitty"
+            safe_copy "${RESTORE_PATH}/terminal/kitty/." "$HOME/.config/kitty/"
+        fi
+        # Ghostty
+        if [[ -d "${RESTORE_PATH}/terminal/ghostty" ]]; then
+            mkdir -p "$HOME/.config/ghostty"
+            safe_copy "${RESTORE_PATH}/terminal/ghostty/." "$HOME/.config/ghostty/"
+        fi
+        # Alacritty
+        if [[ -d "${RESTORE_PATH}/terminal/alacritty" ]]; then
+            mkdir -p "$HOME/.config/alacritty"
+            safe_copy "${RESTORE_PATH}/terminal/alacritty/." "$HOME/.config/alacritty/"
+        fi
+        ok "Terminal configurations restored"
     fi
 }
 

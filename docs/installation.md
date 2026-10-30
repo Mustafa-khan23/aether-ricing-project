@@ -12,7 +12,7 @@ Before beginning the installation, ensure your system meets these requirements:
 2. **Desktop Environment**: KDE Plasma 6 (`plasma-meta` or `plasma-desktop`)
 3. **Session**: Wayland or X11 graphical session actively running
 4. **Network Access**: An active internet connection for official package downloads
-5. **AUR Helper (Optional)**: `paru` or `yay` if you want the optional `bibata-cursor-theme-bin` package
+5. **AUR Helper (Optional)**: `paru` or `yay` for optional packages (`ghostty-bin`, `bibata-cursor-theme-bin`)
 
 ---
 
@@ -29,10 +29,11 @@ bash install.sh
 The installer will:
 - Check for Arch Linux and KDE Plasma 6
 - Display the installation plan and prompt you to confirm
-- Create an automatic backup of your existing desktop settings in `~/aether-backups/`
-- Install official packages (fonts, icon theme, fastfetch)
+- Create an automatic backup of your existing settings in `~/aether-backups/`
+- Install official packages (fonts, icon theme, terminal emulators, shell tools)
 - Apply the `AetherDark` color scheme, typography, and KWin blur effects
 - Configure the top panel and native floating bottom dock
+- Configure terminal emulators and shell environment non-destructively
 
 ---
 
@@ -44,7 +45,7 @@ Aether supports modular installation profiles using the `-p` or `--profile` flag
 ```bash
 bash install.sh --profile standard
 ```
-Installs all user-level components: appearance, top panel, native floating bottom dock, Konsole terminal profile, Fastfetch summary, and non-destructive shell additions.
+Installs all user-level components: appearance, top panel, native floating bottom dock, terminal emulators, shell integration, and Fastfetch summary.
 
 ### Minimal Profile
 ```bash
@@ -62,7 +63,7 @@ Standard installation plus GTK consistency settings and the root-level SDDM logi
 ```bash
 bash install.sh --profile custom
 ```
-Interactively prompts for each component individually, allowing complete control over what is installed.
+Interactively prompts for each component individually, allowing complete control over which terminal emulators, shells, and desktop features are configured.
 
 ---
 
@@ -105,11 +106,22 @@ bash dock/setup.sh native
 bash dock/setup.sh latte
 ```
 
-### Terminal Only (Konsole)
+### Terminal Emulators (Konsole, Kitty, Ghostty, Alacritty)
 ```bash
-cp terminal/konsole/AetherDark.colorscheme ~/.local/share/konsole/
-cp terminal/konsole/Aether.profile ~/.local/share/konsole/
-kwriteconfig6 --file konsolerc --group "Desktop Entry" --key DefaultProfile "Aether.profile"
+# Interactive setup wizard:
+bash terminal/setup.sh
+
+# Or configure all supported emulators:
+bash terminal/setup.sh --all
+
+# Or configure specific emulator with custom opacity:
+bash terminal/setup.sh --kitty --opacity glass --default kitty
+```
+
+### Shell & Powerlevel10k Prompt
+```bash
+# Configure Zsh, Powerlevel10k, plugins, and aliases non-destructively:
+bash shell/setup.sh
 ```
 
 ### SDDM Login Theme (Requires Root)

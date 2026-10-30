@@ -5,12 +5,18 @@
 #   paru -S --needed - < aur-packages.txt
 #   yay -S --needed - < aur-packages.txt
 #
-# NOTE: The default Aether installation uses KDE Plasma 6's native floating
-# dock, which requires NO AUR packages. These AUR packages are purely optional.
+# NOTE: The default Aether installation uses official Arch packages.
+# These AUR packages are purely optional enhancements.
 # =============================================================================
 
 # === Cursor Theme (Optional) ===
 bibata-cursor-theme-bin      # Bibata Modern Ice cursor (pre-compiled binary)
+
+# === Terminal Emulator (Alternative) ===
+ghostty-bin                  # Fast, feature-rich, GPU-accelerated terminal emulator
+
+# === System Fetch (Alternative) ===
+# macchina                   # Modern, simple, and fast system information fetcher
 
 # === Alternative Dock (Optional Legacy) ===
 # Only uncomment if you explicitly choose Latte Dock over Plasma 6 native dock:

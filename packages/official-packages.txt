@@ -15,9 +15,28 @@ papirus-icon-theme           # Papirus icon suite (includes Papirus-Dark)
 breeze-gtk                   # GTK integration under KDE Plasma
 kvantum                      # SVG-based Qt theme engine
 
-# === Terminal & System Info ===
+# === Shell & Prompt Enhancements ===
+zsh                          # Advanced command shell
+zsh-completions              # Additional completion definitions for Zsh
+zsh-autosuggestions          # Fish-like autosuggestions for Zsh
+zsh-syntax-highlighting      # Syntax highlighting for Zsh commands
+zsh-theme-powerlevel10k      # Lean, responsive Powerlevel10k prompt theme
+
+# === CLI Productivity Utilities ===
 fastfetch                    # Fast, clean CLI system information display
+eza                          # Modern, colorized replacement for ls with git & icons
+bat                          # Syntax-highlighting cat clone with git integration
+fzf                          # General-purpose command-line fuzzy finder
+zoxide                       # Smarter cd command for rapid directory jumping
+ripgrep                      # Ultra-fast search tool (rg)
+btop                         # Resource monitor with custom theme support
+tmux                         # Terminal multiplexer
 wl-clipboard                 # Wayland clipboard command-line integration
+
+# === Terminal Emulators (Choose any or all) ===
+konsole                      # KDE Plasma native terminal emulator
+kitty                        # GPU-accelerated terminal with tabs and ligatures
+alacritty                    # Lightweight GPU-accelerated terminal emulator
 
 # === Optional Plasma Extras ===
 kdeplasma-addons             # Additional Plasma applets (Window title, etc.)

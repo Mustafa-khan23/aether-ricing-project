@@ -1,0 +1,51 @@
+# =============================================================================
+# Aether Ricing Project — Default User ~/.zshrc Template
+# Copyright (c) 2026 Mustafa Khan
+# =============================================================================
+# A fast, clean, and modern Zsh configuration.
+# =============================================================================
+
+# Enable Powerlevel10k instant prompt. Should stay close to the top of ~/.zshrc.
+if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
+  source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
+fi
+
+# ─── History Configuration ──────────────────────────────────────────────────
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt EXTENDED_HISTORY
+setopt HIST_EXPIRE_DUPS_FIRST
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_SPACE
+setopt HIST_VERIFY
+setopt SHARE_HISTORY
+
+# ─── Directory Navigation Options ───────────────────────────────────────────
+setopt AUTO_CD
+setopt AUTO_PUSHD
+setopt PUSHD_IGNORE_DUPS
+setopt PUSHD_SILENT
+
+# ─── Basic Keybindings ──────────────────────────────────────────────────────
+bindkey -e # Use Emacs keybindings by default
+bindkey "^[[H" beginning-of-line
+bindkey "^[[F" end-of-line
+bindkey "^[[3~" delete-char
+bindkey "^[[1;5C" forward-word
+bindkey "^[[1;5D" backward-word
+
+# ─── Completion Setup ───────────────────────────────────────────────────────
+autoload -Uz compinit
+compinit -C
+
+zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+zstyle ':completion:*' list-colors "${(s.:.)LS_COLORS}"
+zstyle ':completion:*' menu select
+
+# >>> Aether Shell Additions >>>
+# DO NOT EDIT THIS BLOCK DIRECTLY - Managed by Aether Ricing Project
+AETHER_ROOT_DIR="${AETHER_ROOT_DIR:-__AETHER_ROOT_DIR__}"
+[[ -f "${AETHER_ROOT_DIR}/shell/zsh/plugins.zsh" ]] && source "${AETHER_ROOT_DIR}/shell/zsh/plugins.zsh"
+[[ -f "${AETHER_ROOT_DIR}/shell/zsh/aether.zsh" ]] && source "${AETHER_ROOT_DIR}/shell/zsh/aether.zsh"
+# <<< Aether Shell Additions <<<

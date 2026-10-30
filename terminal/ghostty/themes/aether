@@ -1,0 +1,30 @@
+# =============================================================================
+# Aether Theme for Ghostty Terminal
+# Copyright (c) 2026 Mustafa Khan
+# =============================================================================
+# Deep space aesthetic with vibrant cyan accents matching Aether KDE rice
+# =============================================================================
+
+palette = 0=#0a0d16
+palette = 1=#eb4048
+palette = 2=#46c476
+palette = 3=#ffac2d
+palette = 4=#00d4ff
+palette = 5=#9b7ad2
+palette = 6=#00b4dc
+palette = 7=#afb6c8
+palette = 8=#182036
+palette = 9=#ff555c
+palette = 10=#5adc8c
+palette = 11=#ffc350
+palette = 12=#3ce6ff
+palette = 13=#b496e6
+palette = 14=#28d2f5
+palette = 15=#f5f8ff
+
+background = #0c0f1c
+foreground = #f5f8ff
+cursor-color = #00d4ff
+cursor-text = #0c0f1c
+selection-background = #144b82
+selection-foreground = #f5f8ff

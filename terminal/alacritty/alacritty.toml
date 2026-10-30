@@ -1,0 +1,44 @@
+# =============================================================================
+# Aether Ricing Project — Alacritty Configuration
+# Copyright (c) 2026 Mustafa Khan
+# =============================================================================
+
+[general]
+import = [
+    "~/.config/alacritty/aether.toml"
+]
+
+# ─── Typography ─────────────────────────────────────────────────────────────
+[font]
+size = 12.0
+
+[font.normal]
+family = "JetBrainsMonoNL Nerd Font"
+style = "Regular"
+
+[font.bold]
+family = "JetBrainsMonoNL Nerd Font"
+style = "Bold"
+
+[font.italic]
+family = "JetBrainsMonoNL Nerd Font"
+style = "Italic"
+
+# ─── Window Layout & Spacing ────────────────────────────────────────────────
+[window]
+padding = { x = 12, y = 12 }
+dynamic_padding = true
+decorations = "Full"
+opacity = 0.90
+blur = true
+
+# ─── Cursor Customization ───────────────────────────────────────────────────
+[cursor]
+style = { shape = "Beam", blinking = "On" }
+blink_interval = 500
+unfocused_hollow = true
+
+# ─── Scrolling ──────────────────────────────────────────────────────────────
+[scrolling]
+history = 10000
+multiplier = 3

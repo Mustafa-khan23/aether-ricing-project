@@ -51,16 +51,43 @@ if command -v plasma-apply-colorscheme &>/dev/null; then
 fi
 ok "Color scheme updated"
 
-# 3. Re-apply Konsole Theme
-info "Updating terminal profile & colorscheme..."
-safe_copy "${SCRIPT_DIR}/terminal/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/AetherDark.colorscheme"
-safe_copy "${SCRIPT_DIR}/terminal/konsole/Aether.profile" "$HOME/.local/share/konsole/Aether.profile"
-ok "Terminal theme updated"
+# 3. Re-apply Terminal Themes & Configurations
+info "Updating terminal configurations..."
+# Konsole
+if [[ -d "$HOME/.local/share/konsole" || -f "$HOME/.config/konsolerc" ]]; then
+    safe_copy "${SCRIPT_DIR}/terminal/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/AetherDark.colorscheme"
+    safe_copy "${SCRIPT_DIR}/terminal/konsole/AetherDarkBlur.colorscheme" "$HOME/.local/share/konsole/AetherDarkBlur.colorscheme"
+    safe_copy "${SCRIPT_DIR}/terminal/konsole/Aether.profile" "$HOME/.local/share/konsole/Aether.profile"
+    ok "Konsole themes updated"
+fi
 
-# 4. Re-apply Fastfetch
-info "Updating fastfetch configuration..."
+# Kitty
+if [[ -d "$HOME/.config/kitty" ]]; then
+    safe_copy "${SCRIPT_DIR}/terminal/kitty/aether-theme.conf" "$HOME/.config/kitty/aether-theme.conf"
+    ok "Kitty theme updated"
+fi
+
+# Ghostty
+if [[ -d "$HOME/.config/ghostty" ]]; then
+    safe_copy "${SCRIPT_DIR}/terminal/ghostty/themes/aether" "$HOME/.config/ghostty/themes/aether"
+    ok "Ghostty theme updated"
+fi
+
+# Alacritty
+if [[ -d "$HOME/.config/alacritty" ]]; then
+    safe_copy "${SCRIPT_DIR}/terminal/alacritty/aether.toml" "$HOME/.config/alacritty/aether.toml"
+    ok "Alacritty theme updated"
+fi
+
+# 4. Re-apply Shell & CLI Tool Configurations
+info "Updating shell & utility configurations..."
+[[ -f "$HOME/.p10k.zsh" ]] && safe_copy "${SCRIPT_DIR}/shell/zsh/.p10k.zsh" "$HOME/.p10k.zsh"
+[[ -f "$HOME/.tmux.conf" ]] && safe_copy "${SCRIPT_DIR}/shell/tmux/tmux.conf" "$HOME/.tmux.conf"
+if [[ -d "$HOME/.config/btop" ]]; then
+    safe_copy "${SCRIPT_DIR}/shell/btop/aether.theme" "$HOME/.config/btop/themes/aether.theme"
+fi
 safe_copy "${SCRIPT_DIR}/shell/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
-ok "Fastfetch configuration updated"
+ok "Shell and CLI configurations updated"
 
 # 5. Re-apply GTK Consistency Settings
 info "Updating GTK settings..."
