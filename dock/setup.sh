@@ -52,8 +52,16 @@ setup_native_dock() {
         fi
     fi
 
+    # Dynamically determine preferred terminal launcher
+    local term_launcher="applications:org.kde.konsole.desktop"
+    if [[ -f "$HOME/.config/kdeglobals" ]]; then
+        local configured_svc
+        configured_svc=$(grep -E '^TerminalService=' "$HOME/.config/kdeglobals" 2>/dev/null | cut -d= -f2 || true)
+        [[ -n "$configured_svc" ]] && term_launcher="applications:${configured_svc}"
+    fi
+
     local native_dock_js
-    native_dock_js=$(cat <<'EOF'
+    native_dock_js=$(cat <<EOF
 // Aether Native Bottom Dock for KDE Plasma 6
 try {
     var allPanels = panels();
@@ -80,7 +88,7 @@ try {
         tasks.writeConfig("launchers", [
             "preferred://filemanager",
             "preferred://browser",
-            "applications:org.kde.konsole.desktop",
+            "${term_launcher}",
             "applications:systemsettings.desktop"
         ]);
         print("NATIVE_DOCK_SUCCESS");

@@ -1,0 +1,38 @@
+# =============================================================================
+# Aether Theme for Alacritty Terminal
+# Copyright (c) 2026 Mustafa Khan
+# =============================================================================
+# Deep space aesthetic with vibrant cyan accents matching Aether KDE rice
+# =============================================================================
+
+[colors.primary]
+background = "#0C0F1C"
+foreground = "#F5F8FF"
+
+[colors.cursor]
+text = "#0C0F1C"
+cursor = "#00D4FF"
+
+[colors.selection]
+text = "#F5F8FF"
+background = "#144B82"
+
+[colors.normal]
+black   = "#0A0D16"
+red     = "#EB4048"
+green   = "#46C476"
+yellow  = "#FFAC2D"
+blue    = "#00D4FF"
+magenta = "#9B7AD2"
+cyan    = "#00B4DC"
+white   = "#AFB6C8"
+
+[colors.bright]
+black   = "#182036"
+red     = "#FF555C"
+green   = "#5ADC8C"
+yellow  = "#FFC350"
+blue    = "#3CE6FF"
+magenta = "#B496E6"
+cyan    = "#28D2F5"
+white   = "#F5F8FF"

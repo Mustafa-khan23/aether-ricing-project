@@ -1,0 +1,76 @@
+# =============================================================================
+# Aether Theme for btop
+# Copyright (c) 2026 Mustafa Khan
+# =============================================================================
+# Deep space aesthetic with vibrant cyan accents matching Aether KDE rice
+# =============================================================================
+
+# Main background, empty for terminal default, need to be empty if you want transparent background
+theme[main_bg]="#0C0F1C"
+
+# Main text color
+theme[main_fg]="#F5F8FF"
+
+# Title color for boxes
+theme[title]="#00D4FF"
+
+# Highlight color for keyboard shortcuts
+theme[hi_fg]="#00B4DC"
+
+# Background color of selected item in lists
+theme[selected_bg]="#144B82"
+
+# Foreground color of selected item in lists
+theme[selected_fg]="#F5F8FF"
+
+# Color of inactive/disabled text
+theme[inactive_fg]="#788096"
+
+# Color of text appearing on top of graphs, i.e uptime and current network
+theme[graph_text]="#AFB6C8"
+
+# Background color of the percentage meters
+theme[meter_bg]="#182036"
+
+# Misc colors for processes box including mini cpu graphs, details memory graph and details status text
+theme[proc_misc]="#00D4FF"
+
+# Cpu box outline color
+theme[cpu_box]="#182036"
+
+# Memory/disks box outline color
+theme[mem_box]="#182036"
+
+# Net box outline color
+theme[net_box]="#182036"
+
+# Processes box outline color
+theme[proc_box]="#182036"
+
+# Box divider line and small symbols
+theme[div_line]="#182036"
+
+# Temperature graph colors
+theme[temp_start]="#46C476"
+theme[temp_mid]="#FFAC2D"
+theme[temp_end]="#EB4048"
+
+# CPU graph colors
+theme[cpu_start]="#00D4FF"
+theme[cpu_mid]="#9B7AD2"
+theme[cpu_end]="#EB4048"
+
+# Mem graph colors
+theme[mem_start]="#00B4DC"
+theme[mem_mid]="#00D4FF"
+theme[mem_end]="#9B7AD2"
+
+# Net graph colors
+theme[net_start]="#46C476"
+theme[net_mid]="#00D4FF"
+theme[net_end]="#9B7AD2"
+
+# Processes box gradient colors
+theme[process_start]="#00D4FF"
+theme[process_mid]="#00B4DC"
+theme[process_end]="#9B7AD2"

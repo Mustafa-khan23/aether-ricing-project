@@ -8,7 +8,6 @@ UseFontLineChararacters=false
 CursorShape=1
 
 [General]
-Command=/usr/bin/zsh
 Name=Aether
 Parent=FALLBACK/
 TerminalCenter=true

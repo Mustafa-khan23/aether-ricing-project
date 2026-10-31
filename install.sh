@@ -186,16 +186,16 @@ apply_profile() {
             ;;
         custom)
             echo "Select components to configure:"
-            ask_yes "Install system packages (fonts, themes)?" "Y" && INSTALL_PACKAGES=1 || INSTALL_PACKAGES=0
+            ask_yes "Install system packages (fonts, themes, terminal tools)?" "Y" && INSTALL_PACKAGES=1 || INSTALL_PACKAGES=0
             ask_yes "Apply AetherDark color scheme?" "Y" && INSTALL_COLORS=1 || INSTALL_COLORS=0
             ask_yes "Apply typography (Inter UI, JetBrains Mono)?" "Y" && INSTALL_FONTS=1 || INSTALL_FONTS=0
             ask_yes "Set Papirus-Dark icons?" "Y" && INSTALL_ICONS=1 || INSTALL_ICONS=0
             ask_yes "Configure KWin blur, animations & virtual desktops?" "Y" && INSTALL_KWIN=1 || INSTALL_KWIN=0
             ask_yes "Create Aether top panel?" "Y" && INSTALL_PANEL=1 || INSTALL_PANEL=0
             ask_yes "Configure bottom dock (native Plasma 6 or Latte)?" "Y" && INSTALL_DOCK=1 || INSTALL_DOCK=0
-            ask_yes "Install Konsole profile & colorscheme?" "Y" && INSTALL_TERMINAL=1 || INSTALL_TERMINAL=0
-            ask_yes "Install custom fastfetch configuration?" "Y" && INSTALL_FASTFETCH=1 || INSTALL_FASTFETCH=0
-            ask_yes "Add Aether shell additions to ~/.zshrc?" "Y" && INSTALL_SHELL=1 || INSTALL_SHELL=0
+            ask_yes "Configure terminal emulators (Konsole, Kitty, Ghostty, Alacritty)?" "Y" && INSTALL_TERMINAL=1 || INSTALL_TERMINAL=0
+            ask_yes "Configure Zsh shell, Powerlevel10k & CLI plugins?" "Y" && INSTALL_SHELL=1 || INSTALL_SHELL=0
+            ask_yes "Install custom fastfetch & btop theme?" "Y" && INSTALL_FASTFETCH=1 || INSTALL_FASTFETCH=0
             ask_yes "Configure GTK3/GTK4 dark mode consistency?" "Y" && INSTALL_GTK=1 || INSTALL_GTK=0
             ask_yes "Install Aether SDDM login theme (requires sudo)?" "N" && INSTALL_SDDM=1 || INSTALL_SDDM=0
             ;;
@@ -212,16 +212,16 @@ apply_profile
 echo "Target Profile: ${BOLD}${PROFILE}${NC}"
 echo ""
 echo "Selected components:"
-[[ "$INSTALL_PACKAGES" -eq 1 ]] && echo -e "  • ${GREEN}[USER]${NC} Official packages (fonts, theme engines, fastfetch)"
+[[ "$INSTALL_PACKAGES" -eq 1 ]] && echo -e "  • ${GREEN}[USER]${NC} Official packages (fonts, theme engines, shells, tools)"
 [[ "$INSTALL_COLORS" -eq 1 ]]   && echo -e "  • ${GREEN}[USER]${NC} AetherDark color scheme"
 [[ "$INSTALL_FONTS" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Typography settings (Inter UI, JetBrains Mono)"
 [[ "$INSTALL_ICONS" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Papirus-Dark icon theme"
 [[ "$INSTALL_KWIN" -eq 1 ]]     && echo -e "  • ${GREEN}[USER]${NC} KWin effects (blur, magic lamp, 4 virtual desktops)"
 [[ "$INSTALL_PANEL" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Aether top panel (launcher, tray, universal clock)"
 [[ "$INSTALL_DOCK" -eq 1 ]]     && echo -e "  • ${GREEN}[USER]${NC} Bottom dock (native Plasma 6 or Latte)"
-[[ "$INSTALL_TERMINAL" -eq 1 ]] && echo -e "  • ${GREEN}[USER]${NC} Konsole Aether profile & colors"
-[[ "$INSTALL_FASTFETCH" -eq 1 ]]&& echo -e "  • ${GREEN}[USER]${NC} Fastfetch system summary configuration"
-[[ "$INSTALL_SHELL" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Sourced Zsh aliases (non-destructive ~/.zshrc addition)"
+[[ "$INSTALL_TERMINAL" -eq 1 ]] && echo -e "  • ${GREEN}[USER]${NC} Terminal Emulators (Konsole, Kitty, Ghostty, Alacritty)"
+[[ "$INSTALL_SHELL" -eq 1 ]]    && echo -e "  • ${GREEN}[USER]${NC} Zsh Shell, Powerlevel10k prompt & CLI plugins"
+[[ "$INSTALL_FASTFETCH" -eq 1 ]]&& echo -e "  • ${GREEN}[USER]${NC} Fastfetch system summary & btop theme"
 [[ "$INSTALL_GTK" -eq 1 ]]      && echo -e "  • ${GREEN}[USER]${NC} GTK3/GTK4 consistency settings"
 [[ "$INSTALL_SDDM" -eq 1 ]]     && echo -e "  • ${YELLOW}[ROOT]${NC} SDDM login theme (optional drop-in, requires sudo)"
 echo ""
@@ -246,13 +246,10 @@ if [[ "$INSTALL_PACKAGES" -eq 1 ]]; then
 
     OFFICIAL_PKGS_FILE="${SCRIPT_DIR}/packages/official-packages.txt"
     if [[ -f "$OFFICIAL_PKGS_FILE" ]]; then
-        # Parse package list safely
         PKGS_TO_INSTALL=()
         while IFS= read -r line || [[ -n "$line" ]]; do
-            # Strip comments and trim whitespace
             pkg=$(echo "$line" | sed 's/#.*//' | xargs)
             [[ -z "$pkg" ]] && continue
-            # Check if package is already installed
             if ! pacman -Qq "$pkg" &>/dev/null; then
                 PKGS_TO_INSTALL+=("$pkg")
             fi
@@ -367,48 +364,31 @@ if [[ "$INSTALL_DOCK" -eq 1 ]]; then
     bash "${SCRIPT_DIR}/dock/setup.sh"
 fi
 
-# ─── Terminal (Konsole) ─────────────────────────────────────────────────────
+# ─── Terminal Emulators ─────────────────────────────────────────────────────
 if [[ "$INSTALL_TERMINAL" -eq 1 ]]; then
-    section "Terminal Configuration (Konsole)"
-    safe_copy "${SCRIPT_DIR}/terminal/konsole/AetherDark.colorscheme" "$HOME/.local/share/konsole/AetherDark.colorscheme"
-    safe_copy "${SCRIPT_DIR}/terminal/konsole/Aether.profile" "$HOME/.local/share/konsole/Aether.profile"
-    run_cmd $KWRITE --file konsolerc --group "Desktop Entry" --key DefaultProfile "Aether.profile"
-    ok "Konsole Aether profile & colorscheme installed as default"
-fi
-
-# ─── Fastfetch ──────────────────────────────────────────────────────────────
-if [[ "$INSTALL_FASTFETCH" -eq 1 ]]; then
-    section "Fastfetch Configuration"
-    safe_copy "${SCRIPT_DIR}/shell/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
-    ok "Fastfetch configuration installed"
-fi
-
-# ─── Shell Integration ──────────────────────────────────────────────────────
-if [[ "$INSTALL_SHELL" -eq 1 ]]; then
-    section "Shell Integration"
-    AETHER_ZSH="${SCRIPT_DIR}/shell/zsh/aether.zsh"
-    SOURCE_LINE="source \"${AETHER_ZSH}\""
-
-    if [[ -f "$HOME/.zshrc" ]]; then
-        if ! grep -q "aether.zsh" "$HOME/.zshrc"; then
-            if ask_yes "Add Aether shell additions to ~/.zshrc? (non-destructive)" "Y"; then
-                if [[ "$DRY_RUN" -eq 1 ]]; then
-                    info "[DRY-RUN] Would append to ~/.zshrc: $SOURCE_LINE"
-                else
-                    echo "" >> "$HOME/.zshrc"
-                    echo "# Aether rice additions" >> "$HOME/.zshrc"
-                    echo "$SOURCE_LINE" >> "$HOME/.zshrc"
-                    ok "Added Aether aliases to ~/.zshrc"
-                fi
-            else
-                info "Skipped ~/.zshrc modification"
-            fi
-        else
-            ok "Aether additions already present in ~/.zshrc"
-        fi
+    if [[ "$PROFILE" == "custom" ]]; then
+        bash "${SCRIPT_DIR}/terminal/setup.sh"
     else
-        info "~/.zshrc not found. Skipping shell additions."
+        bash "${SCRIPT_DIR}/terminal/setup.sh" --non-interactive
     fi
+fi
+
+# ─── Shell Integration & Powerlevel10k ──────────────────────────────────────
+if [[ "$INSTALL_SHELL" -eq 1 ]]; then
+    if [[ "$PROFILE" == "custom" ]]; then
+        bash "${SCRIPT_DIR}/shell/setup.sh"
+    else
+        bash "${SCRIPT_DIR}/shell/setup.sh" --non-interactive
+    fi
+fi
+
+# ─── Fastfetch & CLI Themes ─────────────────────────────────────────────────
+if [[ "$INSTALL_FASTFETCH" -eq 1 ]]; then
+    section "CLI Utilities Configuration"
+    safe_copy "${SCRIPT_DIR}/shell/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+    safe_copy "${SCRIPT_DIR}/shell/btop/aether.theme" "$HOME/.config/btop/themes/aether.theme"
+    safe_copy "${SCRIPT_DIR}/shell/tmux/tmux.conf" "$HOME/.tmux.conf"
+    ok "Installed fastfetch, btop, and tmux configurations"
 fi
 
 # ─── GTK Dark Consistency & Kvantum ─────────────────────────────────────────
@@ -454,12 +434,15 @@ echo "Applied Components Summary:"
 [[ "$INSTALL_KWIN" -eq 1 ]]      && echo "  ✓ Window Effects:  Blur, magic lamp, 4 virtual desktops"
 [[ "$INSTALL_PANEL" -eq 1 ]]     && echo "  ✓ Top Panel:       Kickoff, tray, universal digital clock"
 [[ "$INSTALL_DOCK" -eq 1 ]]      && echo "  ✓ Bottom Dock:     Centered, floating with dodge-windows"
-[[ "$INSTALL_TERMINAL" -eq 1 ]]  && echo "  ✓ Terminal:        Konsole Aether profile + colors"
-[[ "$INSTALL_FASTFETCH" -eq 1 ]] && echo "  ✓ System Info:     Custom fastfetch layout"
+[[ "$INSTALL_TERMINAL" -eq 1 ]]  && echo "  ✓ Terminals:       Configured emulators (Konsole, Kitty, Ghostty, Alacritty)"
+[[ "$INSTALL_SHELL" -eq 1 ]]     && echo "  ✓ Shell:           Zsh + Powerlevel10k + plugins + aliases"
+[[ "$INSTALL_FASTFETCH" -eq 1 ]] && echo "  ✓ CLI Utilities:   Fastfetch, btop, tmux themes"
 echo ""
 echo -e "${YELLOW}Recommended Next Steps:${NC}"
 echo "  1. Log out and back into your session for all fonts and settings to take full effect."
 echo "  2. Set desktop wallpaper: bash scripts/theme/set-wallpaper.sh wallpapers/desktop/default.jpg"
-echo "  3. To uninstall or revert at any time: bash uninstall.sh"
-echo "  4. Your configuration backups are safely stored in: ~/aether-backups/latest"
+echo "  3. To customize terminals at any time: bash terminal/setup.sh"
+echo "  4. To customize shell at any time: bash shell/setup.sh"
+echo "  5. To uninstall or revert at any time: bash uninstall.sh"
+echo "  6. Your configuration backups are safely stored in: ~/aether-backups/latest"
 echo ""

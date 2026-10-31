@@ -148,6 +148,59 @@ get_qdbus() {
     fi
 }
 
+# ─── Terminal Detection & Management ───────────────────────────────────────
+detect_installed_terminals() {
+    local installed=()
+    command -v konsole &>/dev/null && installed+=("konsole")
+    command -v kitty &>/dev/null && installed+=("kitty")
+    command -v ghostty &>/dev/null && installed+=("ghostty")
+    command -v alacritty &>/dev/null && installed+=("alacritty")
+    echo "${installed[@]:-}"
+}
+
+get_terminal_desktop_file() {
+    local term="$1"
+    case "$term" in
+        konsole)
+            echo "org.kde.konsole.desktop"
+            ;;
+        kitty)
+            echo "kitty.desktop"
+            ;;
+        ghostty)
+            if [[ -f "/usr/share/applications/com.mitchellh.ghostty.desktop" ]]; then
+                echo "com.mitchellh.ghostty.desktop"
+            else
+                echo "ghostty.desktop"
+            fi
+            ;;
+        alacritty)
+            if [[ -f "/usr/share/applications/Alacritty.desktop" ]]; then
+                echo "Alacritty.desktop"
+            else
+                echo "alacritty.desktop"
+            fi
+            ;;
+        *)
+            echo "${term}.desktop"
+            ;;
+    esac
+}
+
+set_kde_default_terminal() {
+    local term="$1"
+    local kwrite
+    kwrite="$(get_kwriteconfig)"
+    [[ -z "$kwrite" ]] && return 1
+
+    local desktop_entry
+    desktop_entry="$(get_terminal_desktop_file "$term")"
+
+    run_cmd "$kwrite" --file kdeglobals --group General --key TerminalApplication "$term"
+    run_cmd "$kwrite" --file kdeglobals --group General --key TerminalService "$desktop_entry"
+    ok "Set default KDE terminal to: ${term} (${desktop_entry})"
+}
+
 # ─── Backup Helpers ─────────────────────────────────────────────────────────
 BACKUP_BASE_DIR="${HOME}/aether-backups"
 

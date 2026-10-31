@@ -92,18 +92,23 @@ ok "GTK configuration backed up"
 info "Backing up shell initialization files..."
 backup_file "$HOME/.zshrc" "$SESSION_DIR" "shell"
 backup_file "$HOME/.p10k.zsh" "$SESSION_DIR" "shell"
+backup_file "$HOME/.tmux.conf" "$SESSION_DIR" "shell"
 ok "Shell configuration backed up"
 
-# 5. Terminal (Konsole)
-info "Backing up terminal settings..."
-backup_file "$HOME/.config/konsolerc" "$SESSION_DIR" "terminal"
-backup_dir "$HOME/.local/share/konsole" "$SESSION_DIR" "terminal"
-ok "Terminal configuration backed up"
+# 5. Terminal Emulators
+info "Backing up terminal configurations..."
+backup_file "$HOME/.config/konsolerc" "$SESSION_DIR" "terminal/konsole"
+backup_dir "$HOME/.local/share/konsole" "$SESSION_DIR" "terminal/konsole"
+backup_dir "$HOME/.config/kitty" "$SESSION_DIR" "terminal/kitty"
+backup_dir "$HOME/.config/ghostty" "$SESSION_DIR" "terminal/ghostty"
+backup_dir "$HOME/.config/alacritty" "$SESSION_DIR" "terminal/alacritty"
+ok "Terminal configurations backed up"
 
-# 6. Fastfetch
-info "Backing up fastfetch configuration..."
+# 6. Fastfetch & btop
+info "Backing up CLI tool configurations..."
 backup_file "$HOME/.config/fastfetch/config.jsonc" "$SESSION_DIR" "fastfetch"
-ok "Fastfetch configuration backed up"
+backup_dir "$HOME/.config/btop" "$SESSION_DIR" "btop"
+ok "CLI tool configurations backed up"
 
 # 7. Kvantum
 info "Backing up Kvantum configuration..."
