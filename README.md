@@ -6,31 +6,80 @@
   <sub>Deep space palette • Subtle glassmorphism • Native Wayland dock • Multi-terminal support • Safe one-command setup</sub>
 </p>
 
+<p align="center">
+  <a href="#system-prerequisites"><img src="https://img.shields.io/badge/Platform-Arch%20Linux-blue?logo=arch-linux&logoColor=white" alt="Arch Linux"></a>
+  <a href="#system-prerequisites"><img src="https://img.shields.io/badge/KDE%20Plasma-6.x%20(Wayland%2FX11)-1D99F3?logo=kde&logoColor=white" alt="KDE Plasma 6"></a>
+  <a href="#terminal-customization"><img src="https://img.shields.io/badge/Terminals-Konsole%20%7C%20Kitty%20%7C%20Ghostty%20%7C%20Alacritty-00D4FF" alt="Multi-Terminal"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT"></a>
+</p>
+
+---
+
+## Table of Contents
+
+1. [Overview](#overview)
+2. [Visual Showcase](#visual-showcase)
+3. [Component Specifications](#component-specifications)
+4. [System Prerequisites](#system-prerequisites)
+5. [Step-by-Step Installation](#step-by-step-installation)
+   - [1. Prerequisites Check](#1-prerequisites-check)
+   - [2. Clone the Repository](#2-clone-the-repository)
+   - [3. Preview Changes (Dry-Run Mode)](#3-preview-changes-dry-run-mode)
+   - [4. Run the Installer](#4-run-the-installer)
+   - [5. Installation Profiles](#installation-profiles)
+   - [6. Post-Installation Session Restart](#6-post-installation-session-restart)
+6. [Modular Component Setup](#modular-component-setup)
+   - [Terminal Customization](#terminal-customization)
+   - [Shell & Prompt Customization](#shell--prompt-customization)
+   - [Top Panel Setup](#top-panel-setup)
+   - [Bottom Dock Setup](#bottom-dock-setup)
+   - [SDDM Login Theme](#sddm-login-theme)
+   - [Fonts & Typography](#fonts--typography)
+   - [Dynamic Wallpaper Setter](#dynamic-wallpaper-setter)
+7. [Customization & Tuning](#customization--tuning)
+8. [Safety, Backup & Uninstallation](#safety-backup--uninstallation)
+   - [Timestamped Automated Backups](#timestamped-automated-backups)
+   - [Restoring Configurations (`restore.sh`)](#restoring-configurations-restoresh)
+   - [Component-Level Reset (`reset-component.sh`)](#component-level-reset-reset-componentsh)
+   - [Complete Uninstallation (`uninstall.sh`)](#complete-uninstallation-uninstallsh)
+   - [Updating Aether (`update.sh`)](#updating-aether-updatesh)
+9. [Project Structure](#project-structure)
+10. [Documentation Index](#documentation-index)
+11. [Contributing & License](#contributing--license)
+
 ---
 
 ## Overview
 
 **Aether Ricing Project** is a complete, cohesive desktop customization system created by **Mustafa Khan** and engineered specifically for **Arch Linux** running **KDE Plasma 6**.
 
-Unlike traditional "ricing" repositories that blindly overwrite user configurations or execute destructive desktop commands, Aether is built with strict **safety, reversibility, and modularity**:
+Unlike traditional "rices" that blindly overwrite personal configurations or execute destructive shell commands, Aether is built with strict **safety, reversibility, and modularity**:
 
-- **Non-Destructive by Default**: Never wipes configuration files. An automated timestamped backup is generated prior to applying any changes.
-- **Native Plasma 6 Bottom Dock**: Uses KDE Plasma 6's native floating panel system. Requires **zero AUR packages**, has no memory leaks, and runs natively on Wayland. (Latte Dock is supported as an optional alternative for existing setups).
-- **Multi-Terminal Support**: Full out-of-the-box configurations for **Konsole**, **Kitty**, **Ghostty**, and **Alacritty**, with unified Aether palette, typography, padding, and blur/opacity toggles.
-- **Modern Shell & Ergonomics**: Non-destructive Zsh configuration featuring a lean, high-performance Powerlevel10k theme, autosuggestions, syntax highlighting, fzf integration, eza, bat, and tmux styling.
+- **Non-Destructive by Default**: Never wipes configuration files. An automated, timestamped backup is generated in `~/aether-backups/<timestamp>` before modifying any system or user state.
+- **Native Plasma 6 Bottom Dock**: Uses KDE Plasma 6's native floating panel scripting. Requires **zero AUR packages**, produces zero memory leaks, and runs natively on Wayland. (Latte Dock is supported as an optional alternative for existing installations).
+- **Multi-Terminal Support**: Full out-of-the-box support for **Konsole**, **Kitty**, **Ghostty**, and **Alacritty**, with unified Aether palette, 12px window padding, fontconfig integration, and selectable opacity styles (Solid, Translucent, Glassmorphic).
+- **Modern Shell & Ergonomics**: Non-destructive Zsh configuration featuring a lean, high-performance Powerlevel10k theme, autosuggestions, syntax highlighting, fzf fuzzy search, eza, bat, and tmux styling.
 - **Universal Digital Clock**: Purely locale-aware time and date formatting with zero hard-coded timezones, prayer times, or regional assumptions.
-- **User-Level First**: Only the optional SDDM login theme requires `sudo`. Everything else installs strictly to standard user directories (`~/.local/share`, `~/.config`).
-- **One-Command Restore & Uninstall**: Easily revert individual components or restore your complete desktop layout with `bash restore.sh` or `bash uninstall.sh`.
+- **User-Level First**: Only the optional SDDM login theme requires `sudo`. All other assets install strictly to standard user directories (`~/.local/share`, `~/.config`).
+- **Complete Reversibility**: Revert individual components with `scripts/utilities/reset-component.sh <component>` or restore your original desktop with `bash restore.sh` or `bash uninstall.sh`.
 
 ---
 
-## Visual Previews
+## Visual Showcase
 
-Screenshots of the Aether desktop environment are located in the `screenshots/` directory:
+Authentic captures taken natively from 1920×1080 sessions running on Arch Linux + KDE Plasma 6 using KDE Spectacle.
 
-| Top Panel & Native Dock | Desktop View & Wallpaper |
-|---|---|
-| ![Aether Desktop](screenshots/aether-desktop.png) | ![Aether Desktop View](screenshots/aether-desktop-view.png) |
+| Full Desktop Integration | Native Plasma 6 Bottom Dock & Papirus Icons |
+|:---:|:---:|
+| [![Full Desktop Overview](screenshots/implemented/01-desktop-overview.png)](screenshots/implemented/01-desktop-overview.png) | [![Floating Dock & Icons](screenshots/implemented/02-floating-dock-papirus-icons.png)](screenshots/implemented/02-floating-dock-papirus-icons.png) |
+| *Top panel, floating bottom dock, Papirus-Dark icons, and deep space background* | *Native Plasma 6 floating dock, 12px margins, dark glass translucency, running pips* |
+
+| Top Panel & Workspace Pager | Terminal Configuration & ANSI Swatches |
+|:---:|:---:|
+| [![Top Panel Workspaces](screenshots/implemented/04-top-panel-workspace-pager.png)](screenshots/implemented/04-top-panel-workspace-pager.png) | [![Terminal Specification](screenshots/implemented/06-terminal-configuration-spec.png)](screenshots/implemented/06-terminal-configuration-spec.png) |
+| *Cyan workspace pager (`#00D4FF`), notification bell, and system tray* | *Aether 16-color ANSI palette, Fastfetch box structure, and Zsh aliases* |
+
+For in-depth component breakdowns and additional captures, see [`screenshots/implemented/README.md`](screenshots/implemented/README.md).
 
 ---
 
@@ -38,209 +87,328 @@ Screenshots of the Aether desktop environment are located in the `screenshots/` 
 
 | Component | Architecture | Default Configuration |
 |---|---|---|
-| 🎨 **Color Scheme** | KDE Color Scheme | Custom `AetherDark` (deep navy `#060810`, cyan `#00D4FF` accent) |
-| 🔤 **Typography** | Fontconfig / KDE Fonts | **Inter** (UI, 10pt) + **JetBrains Mono Nerd Font** (Terminal, 10pt) |
-| 🖱️ **Icons & Cursor** | Papirus / Bibata | `Papirus-Dark` icon suite; `Bibata-Modern-Ice` (optional AUR cursor) |
-| 🪟 **Window Manager** | KWin (Built-in) | Blur (strength 7), translucency, Magic Lamp minimize animation, 4 desktops |
-| 📊 **Top Panel** | Plasma Scripting API | Arch launcher, window title, pager, system tray, universal digital clock |
+| 🎨 **Color Scheme** | KDE Color Scheme (`~/.local/share/color-schemes/`) | Custom `AetherDark` (deep navy `#060810`, cyan `#00D4FF` accent) |
+| 🔤 **Typography** | Fontconfig / KDE Fonts (`~/.local/share/fonts/`) | **Inter** (UI, 10pt) + **JetBrains Mono NL Nerd Font** (Terminal, 12pt) |
+| 🖱️ **Icons & Cursor** | Papirus-Dark / Breeze | `Papirus-Dark` icon suite; `Bibata-Modern-Ice` (optional AUR cursor) |
+| 🪟 **Window Manager** | KWin (Built-in Plasma 6) | Blur (strength 7), translucency, Magic Lamp minimize animation, 4 desktops |
+| 📊 **Top Panel** | Plasma Scripting API | Arch launcher, window title, workspace pager, system tray, universal digital clock |
 | 🚀 **Bottom Dock** | Native Plasma 6 Panel | Centered, floating, dodge-windows auto-hide, Icons-Only Task Manager |
-| 💻 **Terminal** | Konsole / Kitty / Ghostty / Alacritty | Modular Aether palette, 12px margins, blur & opacity support |
+| 💻 **Terminal** | Konsole / Kitty / Ghostty / Alacritty | Unified Aether palette, 12px margins, blur & opacity support |
 | 🐚 **Shell Integration** | Zsh / Powerlevel10k / Fastfetch | Non-destructive bounded block; Powerlevel10k prompt, autosuggestions, syntax highlighting, fzf |
-| 📁 **GTK Consistency** | GTK 3 & GTK 4 | Breeze-Dark theme consistency, Inter font, Papirus-Dark icons |
-| 🔐 **SDDM Login** | SDDM Drop-In (Optional) | Self-contained QML theme activated via `/etc/sddm.conf.d/10-aether-theme.conf` |
+| 📁 **GTK Consistency** | GTK 3 & GTK 4 (`~/.config/gtk-3.0`, `gtk-4.0`) | Breeze-Dark theme consistency, Inter font, Papirus-Dark icons |
+| 🔐 **SDDM Login** | SDDM Drop-In (`/etc/sddm.conf.d/`) | Self-contained QML theme activated via `10-aether-theme.conf` |
 
 ---
 
-## Terminal Customization
+## System Prerequisites
 
-Aether provides a modular, cohesive, and beginner-friendly terminal customization system. Rather than enforcing a single emulator or terminal configuration, Aether delivers first-class support for four modern terminal emulators (**Konsole**, **Kitty**, **Ghostty**, and **Alacritty**), coupled with an optimized **Zsh** environment, a customized **Powerlevel10k** prompt, Nerd Fonts, glyphs, dynamic opacity, background blur, and a suite of modern CLI productivity tools.
+Aether is designed and thoroughly tested for **Arch Linux** and verified Arch derivatives:
 
-Users have complete autonomy to choose their preferred terminal emulator, adjust background transparency, or pick individual shell enhancements without being locked into a monolithic configuration.
-
-### Visual Previews
-
-All four emulators share the unified Aether design specification, featuring `#0C0F1C` deep-navy backgrounds, `#00D4FF` cyan accents, 12px window padding, and JetBrains Mono NL Nerd Font typography:
-
-| Konsole (KDE Native) | Kitty (GPU / Tabs) |
-|:---:|:---:|
-| [![Konsole Preview](screenshots/terminal/konsole.png)](screenshots/terminal/) | [![Kitty Preview](screenshots/terminal/kitty.png)](screenshots/terminal/) |
-| *Konsole with AetherDarkBlur (0.85 opacity + KWin blur) and Fastfetch summary* | *Kitty with slanted powerline tabs, 0.90 opacity, and eza icon directory listing* |
-
-| Ghostty (Wayland Native) | Alacritty (Minimal GPU) |
-|:---:|:---:|
-| [![Ghostty Preview](screenshots/terminal/ghostty.png)](screenshots/terminal/) | [![Alacritty Preview](screenshots/terminal/alacritty.png)](screenshots/terminal/) |
-| *Ghostty running native Wayland with cyan bar cursor and btop resource monitor* | *Alacritty in modern TOML format running inside an Aether-styled tmux session* |
-
-> **Screenshot Capture Status**: The preview assets above are documented in [`screenshots/terminal/README.md`](screenshots/terminal/README.md). If you are capturing fresh screenshots from an active desktop session, refer to the [Screenshot Capture Checklist](screenshots/terminal/README.md#capture-checklist-todo) for recommended dimensions and command states.
-
----
-
-### Feature Highlights
-
-#### 1. Shell & Prompt Customization
-- **Zsh & Oh My Zsh Compatibility**: Works out of the box with standard Zsh and supports existing Oh My Zsh installations. A clean [`zshrc.template`](shell/zsh/zshrc.template) is provided for fresh setups, while existing setups are safely updated using bounded blocks.
-- **Powerlevel10k Theme**: Curated configuration ([`shell/zsh/.p10k.zsh`](shell/zsh/.p10k.zsh)) featuring instant prompt startup, cyan prompt symbols (`❯`), clean Git status indicators, execution timers, and transient prompt mode to keep terminal history clean.
-- **Shell Plugins**: Integrated `zsh-autosuggestions` (styled in muted slate grey) and `zsh-syntax-highlighting` (mapped to Aether cyan, yellow, green, and red tokens) loaded via zero-overhead native Arch packages.
-
-#### 2. Typography & Visual Aesthetics
-- **Nerd Fonts & Icons**: Standardized on `JetBrains Mono NL Nerd Font` (12pt) across all four emulators, ensuring flawless rendering of Powerlevel10k glyphs, file icons, and git branch symbols.
-- **Configurable Opacity & Blur**:
-  - *Solid (1.0)*: Maximum readability and sunlight contrast.
-  - *Translucent (0.90, Default)*: Subtle depth while preserving crisp text legibility.
-  - *Glassmorphic (0.85 + Blur)*: Seamlessly blends with KDE Plasma 6's blurred translucent panels.
-- **Standardized Padding & Cursor**: 12px uniform window margins matching the Aether spacing scale, with cyan blinking cursors across all emulators.
-
-#### 3. CLI Productivity & System Information
-- **Fastfetch**: Custom cyan ASCII box layout with complete hardware, kernel, DE/WM, and package statistics ([`shell/fastfetch/config.jsonc`](shell/fastfetch/config.jsonc)).
-- **Neofetch & Macchina**: Includes backwards-compatible `neofetch` alias pointing to `fastfetch`, and documented support for `macchina`.
-- **Modern CLI Replacements**: Pre-configured aliases for `eza` (modern `ls` with git status and icons), `bat` (syntax-highlighted pager), and `zoxide` (`z` smart directory jumping).
-- **FZF Fuzzy Finder**: Styled with custom Aether color matching for interactive command history search and fuzzy path completion.
-- **Tmux Multiplexer**: Custom [`shell/tmux/tmux.conf`](shell/tmux/tmux.conf) with truecolor support, mouse navigation, and an Aether cyan status line.
-- **Btop Resource Monitor**: Matching color gradient theme ([`shell/btop/aether.theme`](shell/btop/aether.theme)) for CPU, memory, network, and process graphs.
-
----
-
-### Terminal Documentation & Setup
-
-You can configure and customize your terminal environment independently at any time without running a full desktop installation:
-
-- **Terminal Setup Guide**: Detailed manual and automated configuration instructions in [`terminal/README.md`](terminal/README.md).
-- **Interactive Terminal Setup**:
-  ```bash
-  # Launch the interactive terminal configuration wizard
-  bash terminal/setup.sh
-
-  # Or configure a specific emulator directly:
-  bash terminal/setup.sh --kitty --opacity glass --default kitty
-  ```
-- **Interactive Shell & Prompt Setup**:
-  ```bash
-  # Configure Zsh, Powerlevel10k, plugins, and aliases non-destructively
-  bash shell/setup.sh
-  ```
-- **Component Customization Guide**: Learn how to tweak terminal colors, fonts, and window opacity in [`docs/customization.md`](docs/customization.md).
-- **Terminal Phase Architecture**: Full technical audit and implementation roadmap in [`docs/terminal-phase-todo.md`](docs/terminal-phase-todo.md).
-
----
-
-## System Requirements
-
-### Supported Environments
-- **Operating System**: Arch Linux (or verified derivatives such as EndeavourOS, Artix)
+- **Operating System**: Arch Linux, EndeavourOS, or Artix Linux
 - **Desktop Environment**: KDE Plasma 6.x (`plasmashell --version >= 6.0`)
 - **Display Server**: Wayland (recommended) or X11
 - **Package Manager**: `pacman` (with optional `paru` or `yay` for AUR packages)
+- **Core Utilities**: `git`, `base-devel`, `curl`
 
-### Unsupported Environments
-- GNOME, XFCE, Hyprland, Sway, or i3 (Aether relies on KDE Plasma 6 APIs)
-- Non-Arch distributions (Debian, Ubuntu, Fedora) without adapting package names
-
-> **Note on Rolling Release**: Arch Linux updates continuously. Aether uses official upstream Plasma 6 APIs (`kwriteconfig6`, `plasma-apply-*`, and Qt6 DBus) to ensure stability across KDE updates.
+Verify your current environment with:
+```bash
+plasmashell --version  # Must output Plasma 6.0.0 or higher
+echo $XDG_SESSION_TYPE # wayland (recommended) or x11
+```
 
 ---
 
-## Safe Installation Workflow
+## Step-by-Step Installation
 
-### 1. Clone the Repository
+### 1. Prerequisites Check
 
-```bash
-git clone https://github.com/Mustafa-khan23/ArchLinux-Ricing-Scripts.git
-cd ArchLinux-Ricing-Scripts
-```
-
-### 2. Run the Interactive Installer
+Ensure base development packages and Git are installed:
 
 ```bash
-bash install.sh
+sudo pacman -S --needed base-devel git curl
 ```
 
-The installer will:
-1. Verify system compatibility (Arch Linux, KDE Plasma 6, session type).
-2. Display an installation plan and let you pick an installation profile.
-3. Automatically back up all configurations that will be touched into `~/aether-backups/<timestamp>`.
-4. Install missing official packages with confirmation.
-5. Apply styling and configure the top panel, bottom dock, terminal emulators, and shell safely.
-6. Provide clear summary instructions.
+### 2. Clone the Repository
 
----
+Clone the repository to your local machine:
 
-## Installation Profiles
+```bash
+git clone https://github.com/Mustafa-khan23/aether-ricing-project.git
+cd aether-ricing-project
+```
 
-Run with `--profile` to select a pre-defined configuration level:
+### 3. Preview Changes (Dry-Run Mode)
 
-| Profile | Command | What It Installs |
-|---|---|---|
-| **Standard** *(Default)* | `bash install.sh` | Colors, fonts, icons, KWin blur, top panel, native dock, terminals, shell, Fastfetch |
-| **Minimal** | `bash install.sh -p minimal` | Appearance only (colors, fonts, icons, KWin blur). Does not alter panels or docks. |
-| **Full** | `bash install.sh -p full` | Standard + GTK consistency + SDDM login theme (prompts for `sudo`) |
-| **Custom** | `bash install.sh -p custom` | Interactively prompts for every individual component |
-
-### Previewing Changes (Dry-Run Mode)
-
-To inspect what the installer will do without writing any changes to disk:
+Before applying any changes, inspect every planned file modification and package installation without touching your disk:
 
 ```bash
 bash install.sh --dry-run
 ```
 
----
+### 4. Run the Installer
 
-## Component-Level Setup
-
-You can also run component scripts independently:
-
-- **Terminal Setup**: `bash terminal/setup.sh` (configure Konsole, Kitty, Ghostty, Alacritty)
-- **Shell Setup**: `bash shell/setup.sh` (configure Zsh, Powerlevel10k, plugins, aliases)
-- **Typography & Fonts**: `bash fonts/install.sh`
-- **Top Panel**: `bash panel/setup.sh`
-- **Bottom Dock**: `bash dock/setup.sh [native|latte]`
-- **Wallpaper Setter**: `bash scripts/theme/set-wallpaper.sh wallpapers/desktop/default.jpg`
-- **SDDM Login Theme**: `sudo bash sddm/install.sh`
-
----
-
-## Safe Uninstallation & Recovery
-
-Aether tracks every modification and never traps your desktop in an unrecoverable state.
-
-### Reverting Aether Customizations
+Launch the interactive installer:
 
 ```bash
-bash uninstall.sh
+bash install.sh
 ```
 
-This removes project-installed color schemes, terminal profiles, and shell additions, reverts your active theme to Breeze Dark, and offers to restore your pre-installation configuration from backup.
+The installer will execute the following automated steps:
+1. **System Verification**: Checks for Arch Linux, KDE Plasma 6, and current display server.
+2. **Profile Selection**: Prompts you to pick an installation profile (Standard, Minimal, Full, or Custom).
+3. **Automated Backup**: Generates a complete timestamped backup in `~/aether-backups/<timestamp>`.
+4. **Package Installation**: Prompts to install missing packages from `packages/official-packages.txt`.
+5. **Theme & Typography**: Copies `AetherDark.colors`, installs Inter and JetBrains Mono Nerd Font, and applies fonts.
+6. **Panels & Dock**: Sets up the Aether top panel and native Plasma 6 floating dock.
+7. **Terminals & Shell**: Configures detected terminal emulators (Konsole, Kitty, Ghostty, Alacritty) and Zsh shell integration.
+8. **Final Summary**: Displays an overview of applied components and next steps.
 
-### Restoring from Backup
+### 5. Installation Profiles
+
+Pass the `-p` or `--profile` flag to choose a pre-configured installation tier:
+
+| Profile | Command | What It Installs |
+|---|---|---|
+| **Standard** *(Default)* | `bash install.sh` | Colors, fonts, icons, KWin blur, top panel, native dock, terminals, shell, Fastfetch |
+| **Minimal** | `bash install.sh -p minimal` | Appearance only (colors, fonts, icons, KWin blur). Leaves panels, docks, and terminals untouched. |
+| **Full** | `bash install.sh -p full` | Standard + GTK consistency + SDDM login theme (prompts for `sudo`) |
+| **Custom** | `bash install.sh -p custom` | Interactively prompts for each individual component |
+
+#### Non-Interactive Installation
+For automated setup scripts or VM provisioning:
+```bash
+bash install.sh --profile standard --non-interactive
+```
+
+### 6. Post-Installation Session Restart
+
+After installation completes, log out and log back in (or restart your session) to allow KDE Plasma, KWin window effects, and font caches to reload completely:
+
+```bash
+# Log out of KDE Plasma 6
+qdbus6 org.kde.Shutdown /Shutdown logout
+```
+
+---
+
+## Modular Component Setup
+
+Every component can be configured, reconfigured, or tested independently at any time.
+
+### Terminal Customization
+
+Aether includes a dedicated terminal setup utility supporting **Konsole**, **Kitty**, **Ghostty**, and **Alacritty**:
+
+```bash
+# Launch interactive terminal setup wizard
+bash terminal/setup.sh
+
+# Configure all installed/supported terminal emulators at once
+bash terminal/setup.sh --all
+
+# Configure Kitty with glassmorphic opacity and set it as system default
+bash terminal/setup.sh --kitty --opacity glass --default kitty
+
+# Configure Konsole with translucent blur
+bash terminal/setup.sh --konsole --opacity translucent
+
+# Preview changes without modifying files
+bash terminal/setup.sh --dry-run
+```
+
+**Opacity Modes:**
+- `solid` (1.0): Opaque, maximum contrast.
+- `translucent` (0.90, default): Subtle depth while preserving crisp text legibility.
+- `glass` (0.85): Glassmorphic styling with background blur.
+
+Refer to [`terminal/README.md`](terminal/README.md) for full terminal options.
+
+### Shell & Prompt Customization
+
+Configure Zsh, Powerlevel10k, shell plugins, and CLI tools non-destructively:
+
+```bash
+# Launch interactive shell configuration
+bash shell/setup.sh
+
+# Configure shell and set Zsh as your default login shell
+bash shell/setup.sh --chsh
+
+# Configure shell without Powerlevel10k theme
+bash shell/setup.sh --no-p10k
+```
+
+**What it sets up:**
+- Curated Powerlevel10k prompt configuration ([`shell/zsh/.p10k.zsh`](shell/zsh/.p10k.zsh)) with instant prompt, Git status, and execution timers.
+- Bounded integration block in `~/.zshrc` sourcing [`shell/zsh/aether.zsh`](shell/zsh/aether.zsh) (non-destructive; existing `.zshrc` is preserved).
+- Syntax highlighting and autosuggestions via official packages.
+- Fastfetch system summary ([`shell/fastfetch/config.jsonc`](shell/fastfetch/config.jsonc)).
+- Tmux multiplexer styling ([`shell/tmux/tmux.conf`](shell/tmux/tmux.conf)) with cyan status bar.
+- Btop theme ([`shell/btop/aether.theme`](shell/btop/aether.theme)).
+
+### Top Panel Setup
+
+Configures the clean top panel with Arch application launcher, window title, workspace pager, system tray, and universal digital clock:
+
+```bash
+bash panel/setup.sh
+```
+
+### Bottom Dock Setup
+
+Configures the centered, floating bottom dock with dodge-windows auto-hide:
+
+```bash
+# Install native KDE Plasma 6 floating dock (recommended, zero AUR dependencies)
+bash dock/setup.sh native
+
+# Optional: Configure Latte Dock layout if you use Latte Dock
+bash dock/setup.sh latte
+```
+
+### SDDM Login Theme
+
+Installs the self-contained Aether SDDM login theme via a system drop-in file:
+
+```bash
+# Installs theme to /usr/share/sddm/themes/aether and creates /etc/sddm.conf.d/10-aether-theme.conf
+sudo bash sddm/install.sh
+```
+
+### Fonts & Typography
+
+Downloads and installs the Inter UI font and JetBrains Mono Nerd Font, then updates fontconfig caches:
+
+```bash
+bash fonts/install.sh
+```
+
+### Dynamic Wallpaper Setter
+
+Applies the official Aether wallpaper to your active Plasma 6 desktop:
+
+```bash
+bash scripts/theme/set-wallpaper.sh wallpapers/desktop/default.jpg
+```
+
+---
+
+## Customization & Tuning
+
+### Color Palette
+
+The Aether design language utilizes a deep space palette with high-contrast electric accents:
+
+| Token | Hex Value | Role |
+|---|---|---|
+| **Background Primary** | `#060810` | Deep cosmic black for desktop and panels |
+| **Surface Translucent** | `#0C0F1C` | Window surfaces, terminal backgrounds, dock surface |
+| **Card / Surface Dark** | `#121626` | Input fields, active list items, dialog backgrounds |
+| **Accent Primary** | `#00D4FF` | Signature electric cyan for active tabs, cursor, prompts, sliders |
+| **Foreground Primary** | `#F5F8FF` | Crisp high-contrast text and headers |
+| **Foreground Secondary** | `#AFB6C8` | Subtitles, muted labels, timestamps |
+| **Success / Warning / Error** | `#46C476` / `#E5C07B` / `#EB4048` | Status indicators and terminal ANSI colors |
+
+For complete token definitions and design rules, refer to [`docs/theme-spec.md`](docs/theme-spec.md) and [`docs/customization.md`](docs/customization.md).
+
+---
+
+## Safety, Backup & Uninstallation
+
+Aether never traps your desktop in an irreversible state.
+
+### Timestamped Automated Backups
+
+Run the backup script directly at any time:
+
+```bash
+bash backup.sh
+```
+
+Backups are timestamped and preserved in `~/aether-backups/YYYYMMDD_HHMMSS/`. Each backup contains:
+- `kdeglobals`, `kwinrc`, `plasmashellrc`, `plasma-org.kde.plasma.desktop-appletsrc`
+- Terminal configurations (`konsole/`, `kitty/`, `ghostty/`, `alacritty/`)
+- Shell files (`~/.zshrc`, `~/.p10k.zsh`, `~/.tmux.conf`)
+- GTK settings (`gtk-3.0/settings.ini`, `gtk-4.0/settings.ini`)
+
+### Restoring Configurations (`restore.sh`)
+
+To roll back customizations from any previous backup:
 
 ```bash
 bash restore.sh
 ```
 
-Presents an interactive menu of timestamped backups in `~/aether-backups/`. You can restore your entire pre-Aether desktop or selectively restore specific components (e.g., panels only, terminals only, shell only).
+`restore.sh` presents an interactive menu where you can:
+- Select from all available backups in `~/aether-backups/`.
+- Choose **Full Restore** (reverts entire desktop configuration).
+- Choose **Selective Restore** (restore only panels, only terminals, only shell, etc.).
 
-### Resetting an Individual Component
+### Component-Level Reset (`reset-component.sh`)
+
+Reset any single component to KDE defaults without affecting the rest of your system:
 
 ```bash
 bash scripts/utilities/reset-component.sh <component>
 ```
-Available targets: `colors`, `fonts`, `icons`, `cursor`, `panel`, `dock`, `kwin`, `konsole`, `kitty`, `ghostty`, `alacritty`, `zsh`, `tmux`, `fastfetch`, `gtk`.
+
+**Supported targets:**
+
+```
+  colors      - Reset color scheme to BreezeDark
+  fonts       - Reset fonts to standard KDE defaults (Noto Sans)
+  icons       - Reset icons to Breeze
+  cursor      - Reset cursor to Breeze
+  panel       - Restore standard KDE Plasma default panel
+  dock        - Stop and disable Latte Dock autostart
+  kwin        - Reset KWin window effects to defaults
+  konsole     - Remove Aether Konsole profile and colors
+  kitty       - Remove Aether Kitty configuration and theme
+  ghostty     - Remove Aether Ghostty configuration and theme
+  alacritty   - Remove Aether Alacritty configuration and theme
+  zsh         - Remove Aether block from ~/.zshrc and ~/.p10k.zsh
+  tmux        - Remove Aether ~/.tmux.conf
+  fastfetch   - Remove Aether fastfetch configuration
+  gtk         - Reset GTK settings to Breeze defaults
+```
+
+### Complete Uninstallation (`uninstall.sh`)
+
+To completely remove all Aether customizations and restore Breeze Dark defaults:
+
+```bash
+bash uninstall.sh
+```
+
+`uninstall.sh` safely removes Aether color schemes, fonts, terminal profiles, and shell additions, restores standard KDE panels, and offers to restore your pre-installation configuration.
+
+### Updating Aether (`update.sh`)
+
+To pull the latest updates from GitHub and reapply configurations without losing personal customizations:
+
+```bash
+bash update.sh
+```
 
 ---
 
 ## Project Structure
 
 ```
-ArchLinux-Ricing-Scripts/
-├── install.sh                  # Primary installer (interactive, profile-based)
-├── backup.sh                   # Independent timestamped backup generator
+aether-ricing-project/
+├── .gitattributes              # LF line-ending normalization and binary file tracking
+├── .gitignore                  # Excludes local backups, logs, and temporary files
+├── LICENSE                     # MIT License
+├── README.md                   # Primary documentation and user guide
+├── backup.sh                   # Independent timestamped backup utility
+├── install.sh                  # Interactive profile-based installer
 ├── restore.sh                  # Interactive backup restoration utility
-├── uninstall.sh                # Safe uninstaller (reverts customizations)
-├── update.sh                   # Pulls repository updates and reapplies config
-├── .gitignore                  # Prevents committing local backups and temporary files
+├── uninstall.sh                # Safe uninstaller (reverts to KDE defaults)
+├── update.sh                   # Fetches remote updates and reapplies config
 │
 ├── config/
-│   └── kvantum/                # Kvantum theme configuration (KvDark)
+│   └── kvantum/
+│       └── kvantum.kvconfig    # Kvantum theme configuration (KvDark)
 │
 ├── dock/                       # Bottom dock configurations
 │   ├── README.md               # Detailed dock documentation
@@ -253,7 +421,8 @@ ArchLinux-Ricing-Scripts/
 │   ├── audit-report.md         # Safety audit findings and remediation record
 │   ├── customization.md        # Guide to tweaking colors, fonts, and layouts
 │   ├── installation.md         # In-depth installation instructions
-│   ├── terminal-phase-todo.md  # Terminal phase audit and detailed implementation roadmap
+│   ├── phase-5-desktop-appearance-todo.md # Phase 5 appearance roadmap & audit
+│   ├── terminal-phase-todo.md  # Terminal phase audit and implementation roadmap
 │   ├── theme-spec.md           # Aether Design Specification (palette, tokens)
 │   └── troubleshooting.md      # Recovery procedures and troubleshooting
 │
@@ -283,8 +452,22 @@ ArchLinux-Ricing-Scripts/
 │   ├── README.md               # Panel widget layout documentation
 │   └── setup.sh                # Safe top panel setup script
 │
-├── screenshots/                # Desktop preview screenshots
-│   └── terminal/               # Terminal screenshot gallery & capture specs
+├── screenshots/                # Showcase and reference screenshots
+│   ├── aether-desktop.png
+│   ├── aether-desktop-view.png
+│   ├── aether-desktop-phase2.png
+│   ├── aether-desktop-updated.png
+│   ├── aether-desktop-ethernet-hotspot.png
+│   ├── implemented/            # Verified native Spectacle captures (6 PNGs + README)
+│   │   ├── 01-desktop-overview.png
+│   │   ├── 02-floating-dock-papirus-icons.png
+│   │   ├── 03-top-panel-universal-clock.png
+│   │   ├── 04-top-panel-workspace-pager.png
+│   │   ├── 05-desktop-window-steam.png
+│   │   ├── 06-terminal-configuration-spec.png
+│   │   └── README.md
+│   └── terminal/               # Terminal capture checklist & specs
+│       └── README.md
 │
 ├── scripts/
 │   ├── lib/
@@ -298,7 +481,11 @@ ArchLinux-Ricing-Scripts/
 │   ├── README.md               # SDDM installation and preview guide
 │   ├── install.sh              # Safe drop-in SDDM installer (/etc/sddm.conf.d/)
 │   └── theme/
-│       └── aether/             # Self-contained QML login theme
+│       └── aether/
+│           ├── Main.qml        # SDDM QML login interface
+│           ├── background.png  # High-definition SDDM background wallpaper
+│           ├── metadata.desktop
+│           └── theme.conf      # Theme configuration (Background=background.png)
 │
 ├── shell/                      # Terminal shell integration
 │   ├── setup.sh                # Standalone shell, prompt & plugin setup orchestrator
@@ -334,20 +521,44 @@ ArchLinux-Ricing-Scripts/
 │
 └── wallpapers/                 # Curated high-resolution wallpapers
     ├── README.md               # Wallpaper specifications and credits
-    ├── desktop/                # Main desktop wallpaper
-    ├── lockscreen/             # Lockscreen wallpaper
-    └── sddm/                   # SDDM login wallpaper
+    ├── desktop/
+    │   └── default.jpg         # Primary desktop wallpaper (6000×4000)
+    ├── lockscreen/
+    │   └── default.jpg         # Lock screen wallpaper (6000×4000)
+    └── sddm/
+        └── default.jpg         # SDDM login wallpaper (6000×4000)
 ```
+
+---
+
+## Documentation Index
+
+| Document | Purpose |
+|---|---|
+| [`docs/installation.md`](docs/installation.md) | In-depth installation guide and manual step-by-step procedures |
+| [`docs/architecture.md`](docs/architecture.md) | System architecture, script dependency graph, and execution flow |
+| [`docs/theme-spec.md`](docs/theme-spec.md) | Full Aether Design Specification (color tokens, typography, spacing) |
+| [`docs/customization.md`](docs/customization.md) | Customization reference for tweaking colors, blur, fonts, and panels |
+| [`docs/troubleshooting.md`](docs/troubleshooting.md) | Diagnostic steps and recovery procedures |
+| [`docs/terminal-phase-todo.md`](docs/terminal-phase-todo.md) | Terminal phase technical roadmap and audit |
+| [`docs/phase-5-desktop-appearance-todo.md`](docs/phase-5-desktop-appearance-todo.md) | KDE Plasma 6 Desktop Appearance phase specification |
+| [`screenshots/implemented/README.md`](screenshots/implemented/README.md) | Verified visual captures and component showcase |
+| [`screenshots/terminal/README.md`](screenshots/terminal/README.md) | Terminal capture specifications and checklist |
+| [`terminal/README.md`](terminal/README.md) | Terminal configuration options and emulator guides |
+| [`dock/README.md`](dock/README.md) | Native Plasma 6 dock vs Latte Dock setup guide |
+| [`panel/README.md`](panel/README.md) | Top panel widget configuration |
+| [`fonts/README.md`](fonts/README.md) | Font installation and fontconfig specifications |
+| [`sddm/README.md`](sddm/README.md) | SDDM login theme setup and drop-in configuration |
 
 ---
 
 ## Contributing & License
 
-Contributions are welcome! Please follow these principles:
-- Maintain non-destructive, safe script behavior.
-- Test scripts with `bash -n` and verify variable quoting.
+Contributions are welcome! When submitting pull requests, please follow these principles:
+- Maintain non-destructive, safe script behavior with automated backups.
+- Validate POSIX compatibility and run `bash -n` on all shell scripts.
 - Never hard-code personal home directories, monitor connectors, or display scaling.
-- Keep dependencies minimal and prefer user-level configurations.
+- Keep dependencies minimal and favor native user-level KDE Plasma 6 APIs.
 
 ### Third-Party Licenses & Attribution
 - **Inter Font Family**: Designed by Rasmus Andersson (SIL Open Font License 1.1)
