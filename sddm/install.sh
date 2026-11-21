@@ -108,7 +108,9 @@ if [[ -d "$SDDM_WALLPAPER_DIR" ]]; then
     WALLPAPERS=("${SDDM_WALLPAPER_DIR}"/*.jpg "${SDDM_WALLPAPER_DIR}"/*.png)
     shopt -u nullglob
     if [[ ${#WALLPAPERS[@]} -gt 0 ]]; then
-        cp -a "${WALLPAPERS[0]}" "${THEME_DEST}/background.jpg"
+        BG_EXT="${WALLPAPERS[0]##*.}"
+        cp -a "${WALLPAPERS[0]}" "${THEME_DEST}/background.${BG_EXT}"
+        sed -i "s|^Background=.*|Background=background.${BG_EXT}|" "${THEME_DEST}/theme.conf"
         ok "Applied wallpaper from wallpapers/sddm: $(basename "${WALLPAPERS[0]}")"
     fi
 fi
