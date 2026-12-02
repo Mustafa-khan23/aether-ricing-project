@@ -56,8 +56,16 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         -p|--profile)
+            if [[ $# -lt 2 ]]; then
+                err "Option $1 requires a profile name (minimal, standard, full, custom)."
+                exit 1
+            fi
             PROFILE="$2"
             shift 2
+            ;;
+        --list-profiles)
+            echo "Available profiles: minimal, standard (default), full, custom"
+            exit 0
             ;;
         -n|--dry-run)
             DRY_RUN=1
@@ -299,15 +307,26 @@ if [[ "$INSTALL_FONTS" -eq 1 ]]; then
     bash "${SCRIPT_DIR}/fonts/install.sh"
 fi
 
-# ─── Apply Icon Theme ───────────────────────────────────────────────────────
+# ─── Apply Icon & Cursor Theme ──────────────────────────────────────────────
 if [[ "$INSTALL_ICONS" -eq 1 ]]; then
-    section "Applying Icon Theme"
+    section "Applying Icon & Cursor Theme"
     if [[ -d "/usr/share/icons/Papirus-Dark" || -d "$HOME/.local/share/icons/Papirus-Dark" ]]; then
-        run_cmd $KWRITE --file kdeglobals --group Icons --key Theme "Papirus-Dark"
+        run_cmd "$KWRITE" --file kdeglobals --group Icons --key Theme "Papirus-Dark"
         ok "Icon theme set to Papirus-Dark"
     else
         warn "Papirus-Dark icon theme not detected. Keeping current icon theme."
         info "Install with: sudo pacman -S --needed papirus-icon-theme"
+    fi
+
+    if [[ -d "/usr/share/icons/Bibata-Modern-Ice" || -d "$HOME/.local/share/icons/Bibata-Modern-Ice" ]]; then
+        run_cmd "$KWRITE" --file kcminputrc --group Mouse --key cursorTheme "Bibata-Modern-Ice"
+        run_cmd "$KWRITE" --file kcminputrc --group Mouse --key cursorSize "24"
+        if command -v plasma-apply-cursortheme &>/dev/null; then
+            run_cmd plasma-apply-cursortheme Bibata-Modern-Ice 2>/dev/null || true
+        fi
+        ok "Cursor theme set to Bibata-Modern-Ice (size 24)"
+    else
+        info "Optional cursor theme Bibata-Modern-Ice not installed (AUR: bibata-cursor-theme-bin). Keeping current cursor."
     fi
 fi
 
@@ -328,17 +347,40 @@ if [[ "$INSTALL_KWIN" -eq 1 ]]; then
     run_cmd $KWRITE --file kwinrc --group "Effect-blur" --key NoiseStrength 1
 
     # Translucency
-    run_cmd $KWRITE --file kwinrc --group Plugins --key translucencyEnabled true
+    run_cmd "$KWRITE" --file kwinrc --group Plugins --key translucencyEnabled true
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-translucency" --key ComboboxPopups 92
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-translucency" --key Dialogs 95
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-translucency" --key DropdownMenus 92
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-translucency" --key Inactive 95
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-translucency" --key Menus 92
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-translucency" --key MoveResize 80
 
     # Animations
-    run_cmd $KWRITE --file kwinrc --group Plugins --key magiclampEnabled true
-    run_cmd $KWRITE --file kwinrc --group Plugins --key slideEnabled true
-    run_cmd $KWRITE --file kwinrc --group Plugins --key scaleEnabled true
-    run_cmd $KWRITE --file kwinrc --group Plugins --key wobblywindowsEnabled true
+    run_cmd "$KWRITE" --file kwinrc --group Plugins --key magiclampEnabled true
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-magiclamp" --key AnimationDuration 350
+    run_cmd "$KWRITE" --file kwinrc --group Plugins --key slideEnabled true
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-slide" --key Duration 300
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-slide" --key HorizontalGap 36
+    run_cmd "$KWRITE" --file kwinrc --group "Effect-slide" --key VerticalGap 20
+    run_cmd "$KWRITE" --file kwinrc --group Plugins --key scaleEnabled true
+    run_cmd "$KWRITE" --file kwinrc --group Plugins --key wobblywindowsEnabled true
+    run_cmd "$KWRITE" --file kwinrc --group Plugins --key overview_Enabled true
 
     # Virtual Desktops (4 workspaces)
-    run_cmd $KWRITE --file kwinrc --group Desktops --key Number 4
-    run_cmd $KWRITE --file kwinrc --group Desktops --key Rows 1
+    run_cmd "$KWRITE" --file kwinrc --group Desktops --key Number 4
+    run_cmd "$KWRITE" --file kwinrc --group Desktops --key Rows 1
+    run_cmd "$KWRITE" --file kwinrc --group Desktops --key Name_1 "I"
+    run_cmd "$KWRITE" --file kwinrc --group Desktops --key Name_2 "II"
+    run_cmd "$KWRITE" --file kwinrc --group Desktops --key Name_3 "III"
+    run_cmd "$KWRITE" --file kwinrc --group Desktops --key Name_4 "IV"
+
+    # Lockscreen defaults
+    run_cmd "$KWRITE" --file kscreenlockerrc --group Daemon --key LockGrace 5
+    run_cmd "$KWRITE" --file kscreenlockerrc --group Daemon --key LockOnResume true
+    if [[ -f "${SCRIPT_DIR}/wallpapers/lockscreen/default.jpg" ]]; then
+        run_cmd "$KWRITE" --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://${SCRIPT_DIR}/wallpapers/lockscreen/default.jpg"
+        run_cmd "$KWRITE" --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key FillMode 2
+    fi
 
     # Window titlebar buttons
     run_cmd $KWRITE --file kwinrc --group "org.kde.kdecoration2" --key ButtonsOnLeft ""
@@ -356,12 +398,20 @@ fi
 
 # ─── Top Panel ──────────────────────────────────────────────────────────────
 if [[ "$INSTALL_PANEL" -eq 1 ]]; then
-    bash "${SCRIPT_DIR}/panel/setup.sh"
+    if [[ "$PROFILE" == "custom" && "$NON_INTERACTIVE" -eq 0 ]]; then
+        bash "${SCRIPT_DIR}/panel/setup.sh"
+    else
+        bash "${SCRIPT_DIR}/panel/setup.sh" --non-interactive
+    fi
 fi
 
 # ─── Bottom Dock ────────────────────────────────────────────────────────────
 if [[ "$INSTALL_DOCK" -eq 1 ]]; then
-    bash "${SCRIPT_DIR}/dock/setup.sh"
+    if [[ "$PROFILE" == "custom" && "$NON_INTERACTIVE" -eq 0 ]]; then
+        bash "${SCRIPT_DIR}/dock/setup.sh"
+    else
+        bash "${SCRIPT_DIR}/dock/setup.sh" --native --non-interactive
+    fi
 fi
 
 # ─── Terminal Emulators ─────────────────────────────────────────────────────
@@ -394,14 +444,10 @@ fi
 # ─── GTK Dark Consistency & Kvantum ─────────────────────────────────────────
 if [[ "$INSTALL_GTK" -eq 1 ]]; then
     section "GTK Consistency & Kvantum"
-    if [[ -d "$HOME/.config/gtk-3.0" ]]; then
-        safe_copy "${SCRIPT_DIR}/gtk/settings/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
-        ok "Updated GTK3 settings"
-    fi
-    if [[ -d "$HOME/.config/gtk-4.0" ]]; then
-        safe_copy "${SCRIPT_DIR}/gtk/settings/gtk4-settings.ini" "$HOME/.config/gtk-4.0/settings.ini"
-        ok "Updated GTK4 settings"
-    fi
+    safe_copy "${SCRIPT_DIR}/gtk/settings/gtk3-settings.ini" "$HOME/.config/gtk-3.0/settings.ini"
+    ok "Updated GTK3 settings"
+    safe_copy "${SCRIPT_DIR}/gtk/settings/gtk4-settings.ini" "$HOME/.config/gtk-4.0/settings.ini"
+    ok "Updated GTK4 settings"
     if [[ -f "${SCRIPT_DIR}/config/kvantum/kvantum.kvconfig" ]]; then
         safe_copy "${SCRIPT_DIR}/config/kvantum/kvantum.kvconfig" "$HOME/.config/Kvantum/kvantum.kvconfig"
         ok "Configured Kvantum theme (KvDark)"
