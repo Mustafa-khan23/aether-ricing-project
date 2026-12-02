@@ -7,7 +7,7 @@
 # Supports full restore or granular component-level restoration.
 #
 # Usage:
-#   bash restore.sh [--dry-run]
+#   bash restore.sh [OPTIONS]
 # =============================================================================
 
 set -Eeuo pipefail
@@ -21,12 +21,50 @@ if [[ -f "${SCRIPT_DIR}/scripts/lib/common.sh" ]]; then
     source "${SCRIPT_DIR}/scripts/lib/common.sh"
 fi
 
-for arg in "$@"; do
-    case "$arg" in
-        --dry-run|-n) DRY_RUN=1 ;;
-        --help|-h) echo "Usage: $0 [--dry-run|-n]"; exit 0 ;;
+USE_LATEST=0
+SCOPE_ARG=""
+DRY_RUN="${DRY_RUN:-0}"
+NON_INTERACTIVE="${NON_INTERACTIVE:-0}"
+
+print_usage() {
+    cat << EOF
+Aether Configuration Restore — Restore from timestamped backups
+
+Usage:
+  bash restore.sh [OPTIONS]
+
+Options:
+  --latest              Automatically select the most recent backup
+  --scope <target>      Scope to restore: all, kde, dock, shell, terminal, gtk, kvantum, cli
+  -n, --dry-run         Preview actions without modifying files
+  -y, --non-interactive Skip confirmation prompts
+  -h, --help            Show this help message and exit
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --latest) USE_LATEST=1; shift ;;
+        --scope)
+            if [[ $# -lt 2 ]]; then
+                err "Option $1 requires a scope (all, kde, dock, shell, terminal, gtk, kvantum, cli)."
+                exit 1
+            fi
+            SCOPE_ARG="$2"
+            shift 2
+            ;;
+        --dry-run|-n) DRY_RUN=1; shift ;;
+        --non-interactive|-y) NON_INTERACTIVE=1; shift ;;
+        --help|-h) print_usage; exit 0 ;;
+        *)
+            err "Unknown option: $1"
+            print_usage
+            exit 1
+            ;;
     esac
 done
+
+export DRY_RUN NON_INTERACTIVE
 
 echo ""
 echo -e "${CYAN}${BOLD}╔═══════════════════════════════════════════════════════════╗${NC}"
@@ -60,27 +98,32 @@ fi
 IFS=$'\n' BACKUPS=($(sort -r <<<"${BACKUPS[*]}"))
 unset IFS
 
-echo "Available backups:"
-echo ""
-for i in "${!BACKUPS[@]}"; do
-    b_path="${BACKUP_DIR}/${BACKUPS[$i]}"
-    size=$(du -sh "$b_path" 2>/dev/null | cut -f1 || echo "unknown")
-    echo "  [$((i+1))] ${BACKUPS[$i]}  (${size})"
-done
-echo ""
+if [[ "$USE_LATEST" -eq 1 || "$NON_INTERACTIVE" -eq 1 ]]; then
+    SELECTED_BACKUP="${BACKUPS[0]}"
+else
+    echo "Available backups:"
+    echo ""
+    for i in "${!BACKUPS[@]}"; do
+        b_path="${BACKUP_DIR}/${BACKUPS[$i]}"
+        size=$(du -sh "$b_path" 2>/dev/null | cut -f1 || echo "unknown")
+        echo "  [$((i+1))] ${BACKUPS[$i]}  (${size})"
+    done
+    echo ""
 
-read -rp "$(echo -e "${YELLOW}[?]${NC} Select backup to restore (1-${#BACKUPS[@]}, or 'q' to quit): ")" CHOICE
-if [[ "$CHOICE" == "q" || "$CHOICE" == "Q" ]]; then
-    echo "Cancelled."
-    exit 0
+    read -rp "$(echo -e "${YELLOW}[?]${NC} Select backup to restore (1-${#BACKUPS[@]}, or 'q' to quit): ")" CHOICE
+    if [[ "$CHOICE" == "q" || "$CHOICE" == "Q" ]]; then
+        echo "Cancelled."
+        exit 0
+    fi
+
+    if ! [[ "$CHOICE" =~ ^[0-9]+$ ]] || [[ "$CHOICE" -lt 1 ]] || [[ "$CHOICE" -gt ${#BACKUPS[@]} ]]; then
+        err "Invalid selection."
+        exit 1
+    fi
+
+    SELECTED_BACKUP="${BACKUPS[$((CHOICE-1))]}"
 fi
 
-if ! [[ "$CHOICE" =~ ^[0-9]+$ ]] || [[ "$CHOICE" -lt 1 ]] || [[ "$CHOICE" -gt ${#BACKUPS[@]} ]]; then
-    err "Invalid selection."
-    exit 1
-fi
-
-SELECTED_BACKUP="${BACKUPS[$((CHOICE-1))]}"
 RESTORE_PATH="${BACKUP_DIR}/${SELECTED_BACKUP}"
 info "Selected backup: ${RESTORE_PATH}"
 
@@ -93,26 +136,48 @@ if [[ -f "${RESTORE_PATH}/manifest.txt" ]]; then
     echo ""
 fi
 
-# Prompt for restore scope
-echo "Select restoration scope:"
-echo "  [1] Full restore (All backed up components)"
-echo "  [2] KDE Plasma & Panels only"
-echo "  [3] Dock configuration only"
-echo "  [4] Shell configuration (.zshrc, .p10k.zsh, tmux) only"
-echo "  [5] Terminal emulators (Konsole, Kitty, Ghostty, Alacritty) only"
-echo "  [6] GTK settings only"
-echo "  [7] Kvantum only"
-echo "  [8] Cancel"
+# Resolve restore scope
+if [[ -n "$SCOPE_ARG" ]]; then
+    case "$SCOPE_ARG" in
+        1|all) SCOPE=1 ;;
+        2|kde) SCOPE=2 ;;
+        3|dock) SCOPE=3 ;;
+        4|shell) SCOPE=4 ;;
+        5|terminal) SCOPE=5 ;;
+        6|gtk) SCOPE=6 ;;
+        7|kvantum) SCOPE=7 ;;
+        8|cli) SCOPE=8 ;;
+        *)
+            err "Unknown scope: $SCOPE_ARG"
+            exit 1
+            ;;
+    esac
+elif [[ "$NON_INTERACTIVE" -eq 1 ]]; then
+    SCOPE=1
+else
+    echo "Select restoration scope:"
+    echo "  [1] Full restore (All backed up components)"
+    echo "  [2] KDE Plasma & Panels only"
+    echo "  [3] Dock configuration only"
+    echo "  [4] Shell configuration (.zshrc, .p10k.zsh, tmux) only"
+    echo "  [5] Terminal emulators (Konsole, Kitty, Ghostty, Alacritty) only"
+    echo "  [6] GTK settings only"
+    echo "  [7] Kvantum only"
+    echo "  [8] CLI utilities (fastfetch, btop) only"
+    echo "  [9] Cancel"
 
-read -rp "$(echo -e "${YELLOW}[?]${NC} Select scope [1-8] (default: 1): ")" SCOPE
-SCOPE="${SCOPE:-1}"
+    read -rp "$(echo -e "${YELLOW}[?]${NC} Select scope [1-9] (default: 1): ")" SCOPE
+    SCOPE="${SCOPE:-1}"
 
-[[ "$SCOPE" == "8" ]] && { echo "Cancelled."; exit 0; }
+    [[ "$SCOPE" == "9" ]] && { echo "Cancelled."; exit 0; }
+fi
 
-warn "This will overwrite current configuration files for the chosen components."
-if ! ask_yes "Proceed with restoration?" "N"; then
-    echo "Cancelled."
-    exit 0
+if [[ "$NON_INTERACTIVE" -eq 0 ]]; then
+    warn "This will overwrite current configuration files for the chosen components."
+    if ! ask_yes "Proceed with restoration?" "N"; then
+        echo "Cancelled."
+        exit 0
+    fi
 fi
 
 restore_kde() {
@@ -149,10 +214,12 @@ restore_dock() {
         if [[ -f "${RESTORE_PATH}/dock/lattedockrc" ]]; then
             safe_copy "${RESTORE_PATH}/dock/lattedockrc" "$HOME/.config/lattedockrc"
         fi
-        if [[ -f "${RESTORE_PATH}/dock/latte-dock.desktop" ]]; then
-            mkdir -p "$HOME/.config/autostart"
-            safe_copy "${RESTORE_PATH}/dock/latte-dock.desktop" "$HOME/.config/autostart/"
-        fi
+        for dfile in latte-dock.desktop org.kde.latte-dock.desktop; do
+            if [[ -f "${RESTORE_PATH}/dock/${dfile}" ]]; then
+                mkdir -p "$HOME/.config/autostart"
+                safe_copy "${RESTORE_PATH}/dock/${dfile}" "$HOME/.config/autostart/${dfile}"
+            fi
+        done
         ok "Dock configuration restored"
     fi
 }
@@ -176,22 +243,38 @@ restore_terminal() {
         # Konsole
         [[ -f "${RESTORE_PATH}/terminal/konsolerc" ]] && safe_copy "${RESTORE_PATH}/terminal/konsolerc" "$HOME/.config/konsolerc"
         [[ -f "${RESTORE_PATH}/terminal/konsole/konsolerc" ]] && safe_copy "${RESTORE_PATH}/terminal/konsole/konsolerc" "$HOME/.config/konsolerc"
-        if [[ -d "${RESTORE_PATH}/terminal/konsole" ]]; then
+        if [[ -d "${RESTORE_PATH}/terminal/konsole/konsole" ]]; then
             mkdir -p "$HOME/.local/share/konsole"
-            safe_copy "${RESTORE_PATH}/terminal/konsole/." "$HOME/.local/share/konsole/"
+            safe_copy "${RESTORE_PATH}/terminal/konsole/konsole/." "$HOME/.local/share/konsole/"
+        elif [[ -d "${RESTORE_PATH}/terminal/konsole" ]]; then
+            mkdir -p "$HOME/.local/share/konsole"
+            for kf in "${RESTORE_PATH}/terminal/konsole"/*; do
+                [[ -e "$kf" ]] || continue
+                [[ "$(basename "$kf")" == "konsolerc" ]] && continue
+                safe_copy "$kf" "$HOME/.local/share/konsole/$(basename "$kf")"
+            done
         fi
         # Kitty
-        if [[ -d "${RESTORE_PATH}/terminal/kitty" ]]; then
+        if [[ -d "${RESTORE_PATH}/terminal/kitty/kitty" ]]; then
+            mkdir -p "$HOME/.config/kitty"
+            safe_copy "${RESTORE_PATH}/terminal/kitty/kitty/." "$HOME/.config/kitty/"
+        elif [[ -d "${RESTORE_PATH}/terminal/kitty" ]]; then
             mkdir -p "$HOME/.config/kitty"
             safe_copy "${RESTORE_PATH}/terminal/kitty/." "$HOME/.config/kitty/"
         fi
         # Ghostty
-        if [[ -d "${RESTORE_PATH}/terminal/ghostty" ]]; then
+        if [[ -d "${RESTORE_PATH}/terminal/ghostty/ghostty" ]]; then
+            mkdir -p "$HOME/.config/ghostty"
+            safe_copy "${RESTORE_PATH}/terminal/ghostty/ghostty/." "$HOME/.config/ghostty/"
+        elif [[ -d "${RESTORE_PATH}/terminal/ghostty" ]]; then
             mkdir -p "$HOME/.config/ghostty"
             safe_copy "${RESTORE_PATH}/terminal/ghostty/." "$HOME/.config/ghostty/"
         fi
         # Alacritty
-        if [[ -d "${RESTORE_PATH}/terminal/alacritty" ]]; then
+        if [[ -d "${RESTORE_PATH}/terminal/alacritty/alacritty" ]]; then
+            mkdir -p "$HOME/.config/alacritty"
+            safe_copy "${RESTORE_PATH}/terminal/alacritty/alacritty/." "$HOME/.config/alacritty/"
+        elif [[ -d "${RESTORE_PATH}/terminal/alacritty" ]]; then
             mkdir -p "$HOME/.config/alacritty"
             safe_copy "${RESTORE_PATH}/terminal/alacritty/." "$HOME/.config/alacritty/"
         fi
@@ -219,8 +302,30 @@ restore_kvantum() {
     if [[ -d "${RESTORE_PATH}/kvantum" ]]; then
         info "Restoring Kvantum configuration..."
         mkdir -p "$HOME/.config/Kvantum"
-        safe_copy "${RESTORE_PATH}/kvantum/." "$HOME/.config/Kvantum/"
+        if [[ -d "${RESTORE_PATH}/kvantum/Kvantum" ]]; then
+            safe_copy "${RESTORE_PATH}/kvantum/Kvantum/." "$HOME/.config/Kvantum/"
+        else
+            safe_copy "${RESTORE_PATH}/kvantum/." "$HOME/.config/Kvantum/"
+        fi
         ok "Kvantum restored"
+    fi
+}
+
+restore_cli() {
+    if [[ -f "${RESTORE_PATH}/fastfetch/config.jsonc" ]]; then
+        info "Restoring fastfetch configuration..."
+        safe_copy "${RESTORE_PATH}/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+        ok "Fastfetch restored"
+    fi
+    if [[ -d "${RESTORE_PATH}/btop" ]]; then
+        info "Restoring btop configuration..."
+        mkdir -p "$HOME/.config/btop"
+        if [[ -d "${RESTORE_PATH}/btop/btop" ]]; then
+            safe_copy "${RESTORE_PATH}/btop/btop/." "$HOME/.config/btop/"
+        else
+            safe_copy "${RESTORE_PATH}/btop/." "$HOME/.config/btop/"
+        fi
+        ok "btop restored"
     fi
 }
 
@@ -232,6 +337,7 @@ case "$SCOPE" in
         restore_shell
         restore_terminal
         restore_kvantum
+        restore_cli
         ;;
     2) restore_kde ;;
     3) restore_dock ;;
@@ -239,6 +345,11 @@ case "$SCOPE" in
     5) restore_terminal ;;
     6) restore_gtk ;;
     7) restore_kvantum ;;
+    8) restore_cli ;;
+    *)
+        err "Invalid scope selection: $SCOPE"
+        exit 1
+        ;;
 esac
 
 echo ""

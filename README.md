@@ -248,7 +248,7 @@ bash shell/setup.sh --no-p10k
 
 ### Top Panel Setup
 
-Configures the clean top panel with Arch application launcher, window title, workspace pager, system tray, and universal digital clock:
+Configures the clean top panel with Arch application launcher, window title, workspace pager, system tray, and universal digital clock (preserves existing bottom docks by default; pass `--replace-all` to replace all panels):
 
 ```bash
 bash panel/setup.sh
@@ -256,14 +256,14 @@ bash panel/setup.sh
 
 ### Bottom Dock Setup
 
-Configures the centered, floating bottom dock with dodge-windows auto-hide:
+Configures the centered, floating 56px bottom dock with dodge-windows auto-hide:
 
 ```bash
 # Install native KDE Plasma 6 floating dock (recommended, zero AUR dependencies)
-bash dock/setup.sh native
+bash dock/setup.sh --native
 
 # Optional: Configure Latte Dock layout if you use Latte Dock
-bash dock/setup.sh latte
+bash dock/setup.sh --latte
 ```
 
 ### SDDM Login Theme
@@ -285,10 +285,17 @@ bash fonts/install.sh
 
 ### Dynamic Wallpaper Setter
 
-Applies the official Aether wallpaper to your active Plasma 6 desktop:
+Applies the official Aether wallpaper to your active Plasma 6 desktop and/or lockscreen:
 
 ```bash
+# Set desktop wallpaper
 bash scripts/theme/set-wallpaper.sh wallpapers/desktop/default.jpg
+
+# Set lockscreen wallpaper
+bash scripts/theme/set-wallpaper.sh --lockscreen wallpapers/lockscreen/default.jpg
+
+# Set both desktop and lockscreen wallpapers
+bash scripts/theme/set-wallpaper.sh --all wallpapers/desktop/default.jpg
 ```
 
 ---
@@ -336,13 +343,28 @@ Backups are timestamped and preserved in `~/aether-backups/YYYYMMDD_HHMMSS/`. Ea
 To roll back customizations from any previous backup:
 
 ```bash
+# Interactive backup & scope selection
 bash restore.sh
+
+# Non-interactive full restore from the latest backup
+bash restore.sh --latest --scope all --non-interactive
 ```
 
-`restore.sh` presents an interactive menu where you can:
-- Select from all available backups in `~/aether-backups/`.
-- Choose **Full Restore** (reverts entire desktop configuration).
-- Choose **Selective Restore** (restore only panels, only terminals, only shell, etc.).
+`restore.sh` supports both interactive and scripted restoration:
+- Select from all available backups in `~/aether-backups/` (or pass `--latest`).
+- Choose **Full Restore** (`--scope all`) or **Selective Restore** (`kde`, `dock`, `shell`, `terminal`, `gtk`, `kvantum`, `cli`).
+
+### System Health Check & Testing
+
+Verify your installed Aether components or run the automated sandboxed test suite:
+
+```bash
+# Inspect environment, installed themes, and backup status (alias: rice-doctor)
+bash scripts/utilities/health-check.sh
+
+# Run syntax, config schema, and sandboxed workflow tests
+bash tests/test-suite.sh
+```
 
 ### Component-Level Reset (`reset-component.sh`)
 
@@ -362,6 +384,7 @@ bash scripts/utilities/reset-component.sh <component>
   panel       - Restore standard KDE Plasma default panel
   dock        - Stop and disable Latte Dock autostart
   kwin        - Reset KWin window effects to defaults
+  lockscreen  - Reset lockscreen wallpaper & grace defaults
   konsole     - Remove Aether Konsole profile and colors
   kitty       - Remove Aether Kitty configuration and theme
   ghostty     - Remove Aether Ghostty configuration and theme
@@ -369,6 +392,7 @@ bash scripts/utilities/reset-component.sh <component>
   zsh         - Remove Aether block from ~/.zshrc and ~/.p10k.zsh
   tmux        - Remove Aether ~/.tmux.conf
   fastfetch   - Remove Aether fastfetch configuration
+  btop        - Remove Aether btop theme
   gtk         - Reset GTK settings to Breeze defaults
 ```
 
@@ -473,9 +497,13 @@ aether-ricing-project/
 │   ├── lib/
 │   │   └── common.sh           # Core shared library (logging, detection, backup)
 │   ├── theme/
-│   │   └── set-wallpaper.sh    # Dynamic desktop wallpaper setter
+│   │   └── set-wallpaper.sh    # Dynamic desktop & lockscreen wallpaper setter
 │   └── utilities/
+│       ├── health-check.sh     # Non-destructive environment & component diagnostics
 │       └── reset-component.sh  # Component reset utility (restores KDE defaults)
+│
+├── tests/
+│   └── test-suite.sh           # Automated syntax, schema, and sandboxed workflow tests
 │
 ├── sddm/                       # Canonical Aether SDDM login theme
 │   ├── README.md               # SDDM installation and preview guide
