@@ -1,0 +1,24 @@
+{
+  "name": "aether-ricing-project",
+  "version": "1.0.0",
+  "description": "<p align=\"center\">   <b>A cohesive, reliable, and non-destructive desktop rice for Arch Linux + KDE Plasma 6</b><br>   <sub>Created by <b>Mustafa Khan</b></sub><br>   <sub>Deep space palette • Subtle glassmorphism • Native Wayland dock • Multi-terminal support • Safe one-command setup</sub> </p>",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mustafa-khan23/aether-ricing-project.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Mustafa-khan23/aether-ricing-project/issues"
+  },
+  "homepage": "https://github.com/Mustafa-khan23/aether-ricing-project#readme"
+}

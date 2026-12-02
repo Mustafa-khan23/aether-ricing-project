@@ -13,3 +13,15 @@
 aether-backups/
 backups/
 *.backup.*
+
+# Python / Node artifacts (skill scripts & tooling)
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+
+# Local / ephemeral AI agent state & caches
+.impeccable/
+**/.gsd-staging/
+**/gsd-migration-journal/
+**/gsd-install-state.json
