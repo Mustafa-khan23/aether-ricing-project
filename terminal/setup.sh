@@ -96,11 +96,19 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -o|--opacity)
-            OPACITY_MODE="${2:-translucent}"
+            if [[ $# -lt 2 ]]; then
+                err "Option $1 requires an argument (solid, translucent, glass)."
+                exit 1
+            fi
+            OPACITY_MODE="$2"
             shift 2
             ;;
         -d|--default)
-            SET_DEFAULT="${2:-}"
+            if [[ $# -lt 2 ]]; then
+                err "Option $1 requires an argument (konsole, kitty, ghostty, alacritty)."
+                exit 1
+            fi
+            SET_DEFAULT="$2"
             shift 2
             ;;
         -n|--dry-run)
@@ -124,6 +132,24 @@ while [[ $# -gt 0 ]]; do
 done
 
 export DRY_RUN NON_INTERACTIVE
+
+case "$OPACITY_MODE" in
+    solid|translucent|glass) ;;
+    *)
+        err "Invalid opacity mode: '$OPACITY_MODE'. Expected: solid, translucent, or glass."
+        exit 1
+        ;;
+esac
+
+if [[ -n "$SET_DEFAULT" ]]; then
+    case "$SET_DEFAULT" in
+        konsole|kitty|ghostty|alacritty) ;;
+        *)
+            err "Invalid default terminal: '$SET_DEFAULT'. Expected: konsole, kitty, ghostty, or alacritty."
+            exit 1
+            ;;
+    esac
+fi
 
 # ─── Interactive Terminal Selection ─────────────────────────────────────────
 if [[ "$INTERACTIVE" -eq 1 && "$NON_INTERACTIVE" -eq 0 ]]; then

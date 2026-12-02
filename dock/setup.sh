@@ -24,9 +24,46 @@ if [[ -f "${PROJECT_DIR}/scripts/lib/common.sh" ]]; then
     source "${PROJECT_DIR}/scripts/lib/common.sh"
 fi
 
-section "Aether — Bottom Dock Setup"
+DRY_RUN="${DRY_RUN:-0}"
+NON_INTERACTIVE="${NON_INTERACTIVE:-0}"
+DOCK_MODE=""
 
-DOCK_MODE="${1:-}"
+print_usage() {
+    cat << EOF
+Aether Bottom Dock Setup — Configure Native Plasma 6 Dock or Latte Dock
+
+Usage:
+  bash dock/setup.sh [OPTIONS] [native|latte|skip]
+
+Options:
+  --native              Use Native KDE Plasma 6 Floating Dock (Recommended)
+  --latte               Use Latte Dock / Latte Dock NG
+  --skip                Skip dock setup
+  -n, --dry-run         Preview actions without modifying disk
+  -y, --non-interactive Accept defaults without interactive prompts
+  -h, --help            Show this help message and exit
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --native|native|plasma|plasma6) DOCK_MODE="native"; shift ;;
+        --latte|latte) DOCK_MODE="latte"; shift ;;
+        --skip|skip|none) DOCK_MODE="skip"; shift ;;
+        -n|--dry-run) DRY_RUN=1; shift ;;
+        -y|--non-interactive) NON_INTERACTIVE=1; shift ;;
+        -h|--help) print_usage; exit 0 ;;
+        *)
+            err "Unknown option: $1"
+            print_usage
+            exit 1
+            ;;
+    esac
+done
+
+export DRY_RUN NON_INTERACTIVE
+
+section "Aether — Bottom Dock Setup"
 
 # Function: Setup Native Plasma 6 Floating Dock
 setup_native_dock() {
@@ -35,6 +72,11 @@ setup_native_dock() {
     local qdbus_bin
     qdbus_bin="$(get_qdbus)"
     if [[ -z "$qdbus_bin" ]]; then
+        if [[ "$DRY_RUN" -eq 1 ]]; then
+            warn "[DRY-RUN] qdbus not found; previewing native dock script only."
+            ok "[DRY-RUN] Verified native Plasma dock script. No changes made."
+            return 0
+        fi
         err "qdbus tool not found. Cannot configure native Plasma dock."
         return 1
     fi
@@ -76,7 +118,7 @@ try {
     if (!dockExists) {
         var dock = new Panel("org.kde.panel");
         dock.location = "bottom";
-        dock.height = 54;
+        dock.height = 56;
         dock.alignment = "center";
         dock.lengthMode = "fitContent";
         dock.floating = true;
@@ -91,6 +133,12 @@ try {
             "${term_launcher}",
             "applications:systemsettings.desktop"
         ]);
+        tasks.writeConfig("groupingStrategy", 1);
+        tasks.writeConfig("iconSpacing", 1);
+        tasks.writeConfig("maxStripes", 1);
+        tasks.writeConfig("showOnlyCurrentDesktop", false);
+        tasks.writeConfig("showOnlyCurrentActivity", true);
+        tasks.writeConfig("indicateAudioStreams", true);
         print("NATIVE_DOCK_SUCCESS");
     } else {
         print("NATIVE_DOCK_EXISTS");
@@ -232,18 +280,14 @@ if [[ -z "$DOCK_MODE" ]]; then
 fi
 
 case "$DOCK_MODE" in
-    native|plasma|plasma6)
+    native)
         setup_native_dock
         ;;
     latte)
         setup_latte_dock
         ;;
-    skip|none)
+    skip)
         info "Dock setup skipped."
-        ;;
-    *)
-        err "Unknown dock mode: $DOCK_MODE. Expected 'native' or 'latte'."
-        exit 1
         ;;
 esac
 

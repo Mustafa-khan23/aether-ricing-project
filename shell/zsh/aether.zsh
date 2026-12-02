@@ -16,6 +16,8 @@ if [[ -d "$AETHER_ROOT_DIR" ]]; then
     alias rice-restore="bash \"${AETHER_ROOT_DIR}/restore.sh\""
     alias rice-terminal="bash \"${AETHER_ROOT_DIR}/terminal/setup.sh\""
     alias rice-shell="bash \"${AETHER_ROOT_DIR}/shell/setup.sh\""
+    alias rice-reset="bash \"${AETHER_ROOT_DIR}/scripts/utilities/reset-component.sh\""
+    alias rice-doctor="bash \"${AETHER_ROOT_DIR}/scripts/utilities/health-check.sh\""
 fi
 
 # ─── Enhanced ls with eza (if available) ────────────────────────────────────
